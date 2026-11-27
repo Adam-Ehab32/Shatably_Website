@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import  "./styles/register.css";
+import { useNavigate } from "react-router-dom";
+import "./styles/register.css";
 
 export const EGYPT_GOVERNORATES = [
   { id: "cairo", name: "Cairo" },
@@ -31,6 +31,7 @@ export const EGYPT_GOVERNORATES = [
   { id: "sohag", name: "Sohag" },
   { id: "luxor", name: "Luxor" },
 ];
+
 export const CITIES_BY_GOVERNORATE = {
   cairo: ["Cairo", "New Cairo", "Nasr City", "Heliopolis", "Maadi", "Helwan", "Shorouk", "Badr City"],
   giza: ["Giza", "6th of October", "Sheikh Zayed", "Hawamdiyah", "Badrasheen", "Atfih", "Al Ayat", "Kerdasa"],
@@ -62,109 +63,255 @@ export const CITIES_BY_GOVERNORATE = {
 };
 
 export default function RegisterPage() {
+  const navigate = useNavigate();
 
-  const navigate=useNavigate();
-  const [FormData, setFormData] = useState({
+  const [formData, setFormData] = useState({
     Fname: "",
     Lname: "",
     email: "",
     password: "",
     phone: "",
-    Governorate: "",
-    City: "",
-    Street: "",
-    UserType: ""
+    governorate: "",
+    city: "",
+    street: "",
+    userType: "",
   });
-  const [governorate, setGovernorate] = useState("");
-  const [city, setCity] = useState("");
-  const cities = governorate ? CITIES_BY_GOVERNORATE[governorate] || [] : [];
-  // const handleChange = (e) => {
-  //   const { id, value } = e.target;
-  //   setFormData((prevFormData) => ({
-  //     ...prevFormData,
-  //     [id]: value
-  //   }));
-  // }
+
+  const [errors, setErrors] = useState({});
+
+  const cities = formData.governorate
+    ? CITIES_BY_GOVERNORATE[formData.governorate] || []
+    : [];
+
+  const handleChange = (e) => {
+    const { id, value } = e.target;
+
+    setFormData((prev) => ({
+      ...prev,
+      [id]: value,
+      ...(id === "governorate" ? { city: "" } : {}),
+    }));
+
+    setErrors((prev) => ({
+      ...prev,
+      [id]: "",
+      ...(id === "governorate" ? { city: "" } : {}),
+    }));
+  };
+
+  const validate = () => {
+    const newErrors = {};
+
+    if (!formData.Fname.trim()) {
+      newErrors.Fname = "First name is required.";
+    } else if (formData.Fname.trim().length < 2) {
+      newErrors.Fname = "First name must be at least 2 characters.";
+    }
+
+    if (!formData.Lname.trim()) {
+      newErrors.Lname = "Last name is required.";
+    } else if (formData.Lname.trim().length < 2) {
+      newErrors.Lname = "Last name must be at least 2 characters.";
+    }
+
+    if (!formData.email.trim()) {
+      newErrors.email = "Email is required.";
+    } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
+      newErrors.email = "Enter a valid email address.";
+    }
+
+    if (!formData.password) {
+      newErrors.password = "Password is required.";
+    } else if (formData.password.length < 6) {
+      newErrors.password = "Password must be at least 6 characters.";
+    }
+
+    if (!formData.phone.trim()) {
+      newErrors.phone = "Phone number is required.";
+    } else if (!/^01[0125][0-9]{8}$/.test(formData.phone)) {
+      newErrors.phone = "Enter a valid 11-digit Egyptian mobile number.";
+    }
+
+    if (!formData.governorate) {
+      newErrors.governorate = "Governorate is required.";
+    }
+
+    if (!formData.city) {
+      newErrors.city = "City is required.";
+    }
+
+    if (!formData.userType) {
+      newErrors.userType = "User type is required.";
+    }
+
+    return newErrors;
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+
+    const validationErrors = validate();
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      return;
+    }
+
+    navigate("/DashboardPage");
+  };
+
   const loginNavigate = () => {
     navigate("/LoginPage");
-  }
+  };
 
-  const handleClick =() =>{
-    navigate("./DashboardPage.jsx")
-  }
   return (
-    <div className="RegisterBox">
+    <form className="RegisterBox" onSubmit={handleSubmit} noValidate>
       <div className="name">
         <label className="lblFname" htmlFor="Fname">First Name</label>
-        <input id="Fname" placeholder="Adam" type="text" minLength={2} maxLength={40} required></input>
+        <input
+          id="Fname"
+          placeholder="Adam"
+          type="text"
+          minLength={2}
+          maxLength={40}
+          value={formData.Fname}
+          onChange={handleChange}
+          required
+        />
+        {errors.Fname && <span className="error">{errors.Fname}</span>}
 
         <label className="lblLname" htmlFor="Lname">Last Name</label>
-        <input id="Lname" placeholder="Adam" type="text" minLength={2} maxLength={40} required></input>
+        <input
+          id="Lname"
+          placeholder="Adam"
+          type="text"
+          minLength={2}
+          maxLength={40}
+          value={formData.Lname}
+          onChange={handleChange}
+          required
+        />
+        {errors.Lname && <span className="error">{errors.Lname}</span>}
       </div>
 
       <div className="EmailandPassword">
         <label className="lblEmail" htmlFor="email">Email</label>
-        <input id="email" placeholder="Ename@example.com" type="email" required></input>
+        <input
+          id="email"
+          placeholder="Ename@example.com"
+          type="email"
+          value={formData.email}
+          onChange={handleChange}
+          required
+        />
+        {errors.email && <span className="error">{errors.email}</span>}
 
         <label className="lblPassword" htmlFor="password">Password</label>
-        <input id="password" placeholder="password" type="password" required></input>
-      </div>
-      <div className="PhoneNumber">
-        <label className="lblPhoneNumber" htmlFor="PhoneNumber">Phone</label>
-        <input id="PhoneNumber" placeholder="01xxxxxxxxx" maxLength={11} minLength={11}
-         type="tel" inputMode="numeric" pattern="[0-9]*" value={FormData.phone} required >
-         </input>
+        <input
+          id="password"
+          placeholder="password"
+          type="password"
+          value={formData.password}
+          onChange={handleChange}
+          required
+        />
+        {errors.password && <span className="error">{errors.password}</span>}
       </div>
 
+      <div className="PhoneNumber">
+        <label className="lblPhoneNumber" htmlFor="phone">Phone</label>
+        <input
+          id="phone"
+          placeholder="01xxxxxxxxx"
+          maxLength={11}
+          minLength={11}
+          type="tel"
+          inputMode="numeric"
+          pattern="[0-9]*"
+          value={formData.phone}
+          onChange={handleChange}
+          required
+        />
+        {errors.phone && <span className="error">{errors.phone}</span>}
+      </div>
 
       <div className="Address">
-         <label className="lblGovernorate" htmlFor="Governorate">Governorate</label>
-        <select id="Governorate" value={governorate} onChange={(e) => setGovernorate(e.target.value)} required>
+        <label className="lblGovernorate" htmlFor="governorate">Governorate</label>
+        <select
+          id="governorate"
+          value={formData.governorate}
+          onChange={handleChange}
+          required
+        >
           <option value="" disabled>
             Select Governorate
           </option>
-          {Object.keys(CITIES_BY_GOVERNORATE).map((gov) => (
-            <option key={gov} value={gov}>
-              {gov.charAt(0).toUpperCase() + gov.slice(1)}
+          {EGYPT_GOVERNORATES.map((gov) => (
+            <option key={gov.id} value={gov.id}>
+              {gov.name}
             </option>
           ))}
         </select>
+        {errors.governorate && <span className="error">{errors.governorate}</span>}
 
-         <label className="lblCity" htmlFor="City">City</label>
-        <select id="City" value={city} onChange={(e) => setCity(e.target.value)} required>
+        <label className="lblCity" htmlFor="city">City</label>
+        <select
+          id="city"
+          value={formData.city}
+          onChange={handleChange}
+          disabled={!formData.governorate}
+          required
+        >
           <option value="" disabled>
             Select City
           </option>
-          {cities.map((city) => (
-            <option key={city} value={city}>
-              {city}
+          {cities.map((cityName) => (
+            <option key={cityName} value={cityName}>
+              {cityName}
             </option>
           ))}
+          <option value="other">Other</option>
         </select>
+        {errors.city && <span className="error">{errors.city}</span>}
 
-         <label className="lblStreet" htmlFor="Street">Street</label>
-        <input id="Street" placeholder="Street " type="text"></input>
+        <label className="lblStreet" htmlFor="street">Street</label>
+        <input
+          id="street"
+          placeholder="Street"
+          type="text"
+          value={formData.street}
+          onChange={handleChange}
+        />
       </div>
 
-    <div className="UserType">
+      <div className="UserType">
+        <label className="lblUserType" htmlFor="userType">User Type</label>
+        <select
+          id="userType"
+          value={formData.userType}
+          onChange={handleChange}
+          required
+        >
+          <option value="" disabled>
+            Select User Type
+          </option>
+          <option value="admin">Admin</option>
+          <option value="provider">Provider</option>
+          <option value="client">Client</option>
+        </select>
+        {errors.userType && <span className="error">{errors.userType}</span>}
+      </div>
 
-      <label className="lblUserType" htmlFor="UserType">User Type</label>
-      <select id="UserType" placeholder="Select User Type" type="" required>
-        <option value="" disabled>
-          Select User Type
-        </option>
-        <option value="admin">Admin</option>
-        <option value="provider">Provider</option>
-        <option value="client">Client</option>
-      </select>
-    </div>
-    <div className="RegisterButton">
-      <button  type="submit">Register</button>
-    </div>
-    <div className="LoginLink">
-      <p> <span role="button" tabindex="0" onClick={loginNavigate}>Already have an account?</span></p>
-    </div>
-    </div>
+      <div className="RegisterButton">
+        <button type="submit">Register</button>
+      </div>
 
+      <div className="LoginLink">
+        <p>
+          <span role="button" tabIndex={0} onClick={loginNavigate}>
+            Already have an account?
+          </span>
+        </p>
+      </div>
+    </form>
   );
 }
