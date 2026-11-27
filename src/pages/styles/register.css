@@ -1,0 +1,261 @@
+.RegisterBox {
+  position: relative;
+  min-height: 100vh;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr;
+  background-color: var(--color-surface);
+  direction: ltr;
+  overflow-x: clip;
+}
+
+@media (min-width: 1024px) {
+  .RegisterBox {
+    grid-template-columns: 44% 56%;
+  }
+}
+
+/* Left dark navy panel built cleanly via CSS */
+.RegisterBox::before {
+  content: "";
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .RegisterBox::before {
+    content: "";
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 44%;
+    display: block;
+    background-color: var(--color-brand);
+    background-image:
+      linear-gradient(135deg, transparent 58%, rgba(91, 145, 163, 0.32) 58%, rgba(91, 145, 163, 0.32) 76%, transparent 76%),
+      linear-gradient(225deg, rgba(47, 74, 99, 0.72) 0%, rgba(47, 74, 99, 0.72) 26%, transparent 26%),
+      linear-gradient(35deg, rgba(47, 74, 99, 0.68) 0%, rgba(47, 74, 99, 0.68) 24%, transparent 24%),
+      linear-gradient(145deg, transparent 74%, rgba(91, 145, 163, 0.28) 74%);
+    background-size: 16rem 16rem, 15rem 15rem, 16rem 14rem, 15rem 14rem;
+    background-position: right top, right top, left bottom, left bottom;
+    background-repeat: no-repeat;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .RegisterBox::after {
+    content: " Shatably\A\AYour partner in finishing, contracting, and interior solutions.";
+    white-space: pre-line;
+    position: fixed;
+    inset-inline-start: 3.5rem;
+    top: 50%;
+    transform: translateY(-50%);
+    max-width: 24rem;
+    color: var(--color-white);
+    font-size: 2.25rem;
+    font-weight: 800;
+    line-height: 1.2;
+    z-index: 2;
+    pointer-events: none;
+  }
+}
+
+/* Right column container */
+.RegisterBox > :not(.RegisterButton):not(.LoginLink) {
+  grid-column: 1;
+  width: 100%;
+  max-width: 29rem;
+  margin-inline: auto;
+  background-color: var(--color-white);
+  padding-inline: 2rem;
+}
+
+@media (min-width: 1024px) {
+  .RegisterBox > :not(.RegisterButton):not(.LoginLink) {
+    grid-column: 2;
+  }
+}
+
+/* Top card header & subtitle inside .name */
+.RegisterBox .name {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.5rem 0.85rem;
+  margin-top: 2rem;
+  padding-top: 5.5rem;
+  border-top-left-radius: 1.15rem;
+  border-top-right-radius: 1.15rem;
+  box-shadow: 0 18px 36px -12px rgba(19, 27, 43, 0.14);
+}
+
+.RegisterBox .name::before {
+  content: "Create Account — إنشاء حساب";
+  position: absolute;
+  inset-inline: 2rem;
+  top: 1.75rem;
+  text-align: center;
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: var(--color-brand);
+  line-height: 1.25;
+}
+
+.RegisterBox .name::after {
+  content: "Join Shatably to connect with skilled contractors and service providers.";
+  position: absolute;
+  inset-inline: 2rem;
+  top: 3.55rem;
+  text-align: center;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: #5c6d82;
+}
+
+@media (min-width: 640px) {
+  .RegisterBox .name {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .RegisterBox .name .lblFname,
+  .RegisterBox .name #Fname {
+    grid-column: 1;
+  }
+
+  .RegisterBox .name .lblLname,
+  .RegisterBox .name #Lname {
+    grid-column: 2;
+  }
+}
+
+/* Middle card sections */
+.RegisterBox .EmailandPassword,
+.RegisterBox .PhoneNumber,
+.RegisterBox .Address,
+.RegisterBox .UserType {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding-top: 0.85rem;
+  box-shadow: 0 18px 36px -12px rgba(19, 27, 43, 0.14);
+}
+
+.RegisterBox .UserType {
+  padding-bottom: 1.25rem;
+}
+
+/* Labels */
+.RegisterBox label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--color-brand);
+  text-align: start;
+}
+
+/* Inputs & Selects */
+.RegisterBox input,
+.RegisterBox select {
+  width: 100%;
+  height: 2.65rem;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid #d5dde5;
+  border-radius: 0.5rem;
+  background-color: var(--color-white);
+  color: var(--color-brand);
+  font-family: inherit;
+  font-size: 0.875rem;
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.RegisterBox input::placeholder {
+  color: #9aa7b8;
+}
+
+.RegisterBox input:focus,
+.RegisterBox select:focus {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px rgba(91, 145, 163, 0.25);
+}
+
+/* Submit button block */
+.RegisterBox .RegisterButton {
+  grid-column: 1;
+  width: 100%;
+  max-width: 29rem;
+  margin-inline: auto;
+  background-color: var(--color-white);
+  padding: 0.5rem 2rem 0.75rem;
+  box-shadow: 0 18px 36px -12px rgba(19, 27, 43, 0.14);
+}
+
+@media (min-width: 1024px) {
+  .RegisterBox .RegisterButton {
+    grid-column: 2;
+  }
+}
+
+.RegisterBox .RegisterButton button {
+  width: 100%;
+  height: 2.85rem;
+  border: none;
+  border-radius: 0.5rem;
+  background-color: var(--color-brand);
+  color: var(--color-white);
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 150ms ease, transform 120ms ease;
+}
+
+.RegisterBox .RegisterButton button:hover {
+  background-color: var(--color-brand-dark);
+}
+
+.RegisterBox .RegisterButton button:active {
+  transform: scale(0.99);
+}
+
+/* Bottom login link card footer */
+.RegisterBox .LoginLink {
+  grid-column: 1;
+  width: 100%;
+  max-width: 29rem;
+  margin: 0 auto 2rem;
+  background-color: var(--color-white);
+  padding: 0.25rem 2rem 1.75rem;
+  border-bottom-left-radius: 1.15rem;
+  border-bottom-right-radius: 1.15rem;
+  box-shadow: 0 18px 36px -12px rgba(19, 27, 43, 0.14);
+  text-align: center;
+}
+
+@media (min-width: 1024px) {
+  .RegisterBox .LoginLink {
+    grid-column: 2;
+  }
+}
+
+.RegisterBox .LoginLink p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #5c6d82;
+}
+
+.RegisterBox .LoginLink span[role="button"] {
+  color: #2f855a;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.RegisterBox .LoginLink span[role="button"]:hover {
+  text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .RegisterBox input,
+  .RegisterBox select,
+  .RegisterBox .RegisterButton button {
+    transition: none;
+  }
+}
