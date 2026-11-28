@@ -89,7 +89,7 @@
 }
 
 .RegisterBox .name::before {
-  content: "Create Account — إنشاء حساب";
+  content: "Create Account ";
   position: absolute;
   inset-inline: 2rem;
   top: 1.75rem;

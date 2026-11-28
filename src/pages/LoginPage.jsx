@@ -1,21 +1,36 @@
-import React from 'react';
-import navigate from 'react-router-dom';
-
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import "./styles/login.css";
 
 export default function LoginPage() {
+  const [Email, setEmail] = useState("");
+  const [Password, setPassword] = useState("");
   const navigate = useNavigate();
-
-  const handleSubmit = () => {
+  const navigateRegister = () => {
+    navigate('/register');
+  }
+  const handleLogin = () => {
     navigate('/dashboard');
   };
 
-  
+
 
   return (
-    <form onSubmit={handleSubmit}>
-      <input type="email" placeholder="Email" />
-      <input type="password" placeholder="Password" />
-      <button type="submit">Login</button>
-    </form>
+    <div className="login-page">
+      <form validate>
+        <label className="lblEmail" htmlFor="email">Email</label>
+        <input id="email" type="email" placeholder="Email" required value={Email} onChange={(e) => setEmail(e.target.value)} />
+        <label className="lblPassword" htmlFor="password">
+          Password
+        </label>
+        <input id="password" type="password" placeholder="Password" required value={Password} onChange={(e) => setPassword(e.target.value)} />
+        <button type="submit" onClick={handleLogin}>
+          Login
+        </button>
+        <p><span onClick={navigateRegister} role="button" tabIndex={0} style={{ cursor: "pointer", color: "green", hover: { textDecoration: "underline" } }}>
+          Don't have an account?
+        </span></p>
+      </form>
+    </div>
   );
 }

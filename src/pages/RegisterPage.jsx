@@ -156,11 +156,11 @@ export default function RegisterPage() {
       return;
     }
 
-    navigate("/DashboardPage");
+    navigate("/dashboard");
   };
 
   const loginNavigate = () => {
-    navigate("/LoginPage");
+    navigate("/login");
   };
 
   return (
