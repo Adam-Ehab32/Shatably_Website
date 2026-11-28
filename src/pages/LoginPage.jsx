@@ -1,7 +1,21 @@
+import React from 'react';
+import navigate from 'react-router-dom';
+
+
 export default function LoginPage() {
+  const navigate = useNavigate();
+
+  const handleSubmit = () => {
+    navigate('/dashboard');
+  };
+
+  
+
   return (
-    <div className="p-8">
-      <h1 className="text-2xl font-bold">LoginPage</h1>
-    </div>
+    <form onSubmit={handleSubmit}>
+      <input type="email" placeholder="Email" />
+      <input type="password" placeholder="Password" />
+      <button type="submit">Login</button>
+    </form>
   );
 }
