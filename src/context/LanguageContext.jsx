@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 const LanguageContext = createContext(null);
 
 export function LanguageProvider({ children }) {
-  const [lang, setLang] = useState("ar");
+  const [lang, setLang] = useState("en");
   const [theme, setTheme] = useState("light");
   const dir = lang === "ar" ? "rtl" : "ltr";
 
