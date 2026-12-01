@@ -1,7 +1,13 @@
+import { useAuth } from "../context/AuthContext.jsx";
+import { ROLES } from "../constants/roles.js";
+import ClientDashboard from "./Client/ClientDashboard.jsx";
+import ProviderDashboard from "./provider/ProviderDashboard.jsx";
+
+const PROVIDER_ROLES = [ROLES.INDEPENDENT_WORKER, ROLES.CONTRACTING_COMPANY];
+
 export default function DashboardPage() {
-  return (
-    <div className="p-8">
-      <h1 className="text-2xl font-bold">DashboardPage</h1>
-    </div>
-  );
+  const { user } = useAuth();
+  const isProvider = PROVIDER_ROLES.includes(user?.role);
+
+  return isProvider ? <ProviderDashboard /> : <ClientDashboard />;
 }
