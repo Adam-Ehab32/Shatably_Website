@@ -1,315 +1,178 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { useAuth } from "../../context/AuthContext.jsx";
+import { Link } from "react-router-dom";
 import { notificationService } from "../../services/notificationService.js";
 import { reviewService } from "../../services/reviewService.js";
-import { contractService } from "../../services/contractService.js";
-import FriendlyAlert from "../../components/ui/FriendlyAlert.jsx";
+import { NOTIFICATION_STATUSES } from "../../constants/statuses.js";
+import { formatDate } from "../../utils/formatters.js";
 import { buildFriendlyError } from "../../utils/friendlyError.js";
+import FriendlyAlert from "../../components/ui/FriendlyAlert.jsx";
 
 export default function ActivityPage() {
-  const { user } = useAuth();
-  const navigate = useNavigate();
-  const isClient = user?.role === "client" || user?.role === "CLIENT";
-  const isAdmin = user?.role === "admin" || user?.role === "ADMIN";
+  const lang = document.documentElement.lang === "en" ? "en" : "ar";
+  const isAr = lang === "ar";
 
+  const [tab, setTab] = useState("notifications");
   const [notifications, setNotifications] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [notifFilter, setNotifFilter] = useState("");
   const [reviews, setReviews] = useState([]);
-  const [completedContracts, setCompletedContracts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [busyId, setBusyId] = useState("");
-  const [submitting, setSubmitting] = useState(false);
   const [errorAlert, setErrorAlert] = useState(null);
 
-  const [reviewForm, setReviewForm] = useState({
-    contractId: "",
-    rating: "5",
-    comment: "",
-  });
-
   const loadActivity = useCallback(async () => {
-    setErrorAlert(null);
     try {
       setLoading(true);
-      const [notifsRes, unreadRes, reviewsRes, contractsRes] = await Promise.all([
-        notificationService.list({ status: notifFilter || undefined, limit: 20 }),
-        notificationService.getUnreadCount(),
-        reviewService.list({ limit: 20 }),
-        contractService.list({ status: "COMPLETED", limit: 50 }),
+      setErrorAlert(null);
+      const [notiRes, revRes] = await Promise.all([
+        notificationService.list({ limit: 40 }),
+        reviewService.list({ limit: 30 }).catch(() => ({ data: { items: [] } })),
       ]);
-
-      setNotifications(notifsRes?.data?.items || []);
-      setUnreadCount(Number(unreadRes?.data?.count ?? 0));
-      setReviews(reviewsRes?.data?.items || []);
-
-      const doneContracts = contractsRes?.data?.items || [];
-      setCompletedContracts(doneContracts);
-      if (doneContracts.length > 0) {
-        setReviewForm((prev) => ({
-          ...prev,
-          contractId: prev.contractId || doneContracts[0].c_id,
-        }));
-      }
+      setNotifications(notiRes?.data?.items || notiRes?.items || []);
+      setReviews(revRes?.data?.items || revRes?.items || []);
     } catch (err) {
-      setErrorAlert(err?.friendly || buildFriendlyError(err, document.documentElement.lang || "ar"));
+      setErrorAlert(err?.friendly || buildFriendlyError(err, lang));
     } finally {
       setLoading(false);
     }
-  }, [notifFilter]);
+  }, [lang]);
 
   useEffect(() => {
     loadActivity();
   }, [loadActivity]);
 
-  const handleMarkRead = async (notificationId, link) => {
-    setErrorAlert(null);
+  const handleMarkRead = async (notiId) => {
     try {
-      setBusyId(notificationId);
-      await notificationService.markRead(notificationId);
-      await loadActivity();
-      if (link && link.startsWith("/")) {
-        navigate(link);
-      }
-    } catch (err) {
-      setErrorAlert(err?.friendly || buildFriendlyError(err, document.documentElement.lang || "ar"));
-    } finally {
-      setBusyId("");
-    }
-  };
-
-  const handleCreateReview = async (e) => {
-    e.preventDefault();
-    if (!reviewForm.contractId) return;
-    setErrorAlert(null);
-    try {
-      setSubmitting(true);
-      await reviewService.create(reviewForm.contractId, {
-        rating: Number(reviewForm.rating),
-        ...(reviewForm.comment.trim() ? { comment: reviewForm.comment.trim() } : {}),
-      });
-      setReviewForm((prev) => ({ ...prev, comment: "" }));
-      await loadActivity();
-    } catch (err) {
-      setErrorAlert(err?.friendly || buildFriendlyError(err, document.documentElement.lang || "ar"));
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleReviewStatusToggle = async (reviewId, nextStatus) => {
-    setErrorAlert(null);
-    try {
-      setBusyId(reviewId);
-      await reviewService.updateStatus(reviewId, { status: nextStatus });
-      await loadActivity();
-    } catch (err) {
-      setErrorAlert(err?.friendly || buildFriendlyError(err, document.documentElement.lang || "ar"));
-    } finally {
-      setBusyId("");
-    }
+      await notificationService.markRead(notiId);
+      setNotifications((prev) =>
+        prev.map((n) =>
+          (n.noti_id || n.id) === notiId
+            ? { ...n, status: NOTIFICATION_STATUSES.READ }
+            : n
+        )
+      );
+    } catch {}
   };
 
   return (
-    <div style={{ display: "grid", gap: "20px" }}>
-      <section className="sh-card" style={{ display: "grid", gap: "12px" }}>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: "12px",
-          }}
-        >
-          <div>
-            <h1 style={{ margin: "0 0 4px", fontSize: "20px" }}>Notifications</h1>
-            <div className="tabular-nums" style={{ fontSize: "13.5px", color: "var(--ink-secondary)" }}>
-              Unread notifications: <strong>{unreadCount}</strong>
-            </div>
-          </div>
-
-          <select
-            className="sh-select"
-            style={{ width: "180px" }}
-            value={notifFilter}
-            onChange={(e) => setNotifFilter(e.target.value)}
-          >
-            <option value="">All</option>
-            <option value="UNREAD">UNREAD</option>
-            <option value="READ">READ</option>
-          </select>
+    <div className="space-y-6">
+      <section className="sh-card flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <span className="text-xs font-bold uppercase tracking-wider text-[#8C6D53]">
+            {isAr ? "التنبيهات وسجل التقييمات" : "NOTIFICATIONS & REVIEWS"}
+          </span>
+          <h1 className="text-xl font-bold text-[#374151] mt-1 mb-0">
+            {isAr ? "مركز الإشعارات والتقييمات" : "Activity & Reputation Log"}
+          </h1>
         </div>
 
-        <FriendlyAlert error={errorAlert} onDismiss={() => setErrorAlert(null)} />
-
-        {loading ? (
-          <div style={{ fontSize: "14px", color: "var(--ink-secondary)" }}>Loading notifications...</div>
-        ) : notifications.length === 0 ? (
-          <div style={{ fontSize: "14px", color: "var(--ink-secondary)" }}>No notifications found.</div>
-        ) : (
-          notifications.map((n) => (
-            <div
-              key={n.notification_id}
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                flexWrap: "wrap",
-                gap: "10px",
-                padding: "12px 14px",
-                border: "1px solid var(--border-stone)",
-                borderRadius: "10px",
-                background: n.status === "UNREAD" ? "var(--accent-bronze-tint)" : "var(--bg-canvas)",
-              }}
-            >
-              <div>
-                <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
-                  <strong>{n.message}</strong>
-                  <span className="sh-tag">{n.type}</span>
-                  <span className="sh-tag sh-tag--bronze">{n.status}</span>
-                </div>
-                {n.created_at && (
-                  <div className="tabular-nums" style={{ fontSize: "12px", color: "var(--ink-secondary)", marginTop: "4px" }}>
-                    {new Date(n.created_at).toLocaleString()}
-                  </div>
-                )}
-              </div>
-
-              <div style={{ display: "flex", gap: "8px" }}>
-                {n.status === "UNREAD" && (
-                  <button
-                    type="button"
-                    className="sh-btn sh-btn--bronze"
-                    disabled={busyId === n.notification_id}
-                    onClick={() => handleMarkRead(n.notification_id, null)}
-                  >
-                    Mark Read
-                  </button>
-                )}
-                {n.link && n.link.startsWith("/") && (
-                  <button
-                    type="button"
-                    className="sh-btn"
-                    disabled={busyId === n.notification_id}
-                    onClick={() => handleMarkRead(n.notification_id, n.link)}
-                  >
-                    Open
-                  </button>
-                )}
-              </div>
-            </div>
-          ))
-        )}
-      </section>
-
-      {isClient && completedContracts.length > 0 && (
-        <section className="sh-card" style={{ display: "grid", gap: "12px" }}>
-          <h2 style={{ margin: 0, fontSize: "18px" }}>Review a Completed Contract</h2>
-          <form
-            onSubmit={handleCreateReview}
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-              gap: "10px",
-            }}
+        <div className="inline-flex rounded-lg border border-[#E2E0DC] p-0.5 bg-[#F7F6F3]">
+          <button
+            type="button"
+            onClick={() => setTab("notifications")}
+            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
+              tab === "notifications"
+                ? "bg-white text-[#374151] shadow-xs"
+                : "text-[#6B7280]"
+            }`}
           >
-            <select
-              className="sh-select"
-              value={reviewForm.contractId}
-              onChange={(e) => setReviewForm((p) => ({ ...p, contractId: e.target.value }))}
-            >
-              {completedContracts.map((c) => (
-                <option key={c.c_id} value={c.c_id}>
-                  {c.post?.title || c.c_id}
-                </option>
-              ))}
-            </select>
+            {isAr
+              ? `الإشعارات (${notifications.length})`
+              : `Notifications (${notifications.length})`}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("reviews")}
+            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
+              tab === "reviews"
+                ? "bg-white text-[#8C6D53] shadow-xs"
+                : "text-[#6B7280]"
+            }`}
+          >
+            {isAr
+              ? `التقييمات (${reviews.length})`
+              : `Reviews (${reviews.length})`}
+          </button>
+        </div>
+      </section>
 
-            <select
-              className="sh-select tabular-nums"
-              value={reviewForm.rating}
-              onChange={(e) => setReviewForm((p) => ({ ...p, rating: e.target.value }))}
-            >
-              <option value="5">5 Stars</option>
-              <option value="4">4 Stars</option>
-              <option value="3">3 Stars</option>
-              <option value="2">2 Stars</option>
-              <option value="1">1 Star</option>
-            </select>
+      <FriendlyAlert error={errorAlert} onDismiss={() => setErrorAlert(null)} />
 
-            <input
-              className="sh-input"
-              maxLength={2000}
-              placeholder="Optional review comment..."
-              value={reviewForm.comment}
-              onChange={(e) => setReviewForm((p) => ({ ...p, comment: e.target.value }))}
-            />
-
-            <button type="submit" className="sh-btn sh-btn--bronze" disabled={submitting}>
-              {submitting ? "Submitting..." : "Submit Review"}
-            </button>
-          </form>
-        </section>
-      )}
-
-      <section className="sh-card" style={{ display: "grid", gap: "12px" }}>
-        <h2 style={{ margin: 0, fontSize: "18px" }}>Reviews</h2>
-        {reviews.length === 0 ? (
-          <div style={{ fontSize: "14px", color: "var(--ink-secondary)" }}>No reviews available.</div>
+      {loading ? (
+        <div className="sh-skeleton h-40 w-full" />
+      ) : tab === "notifications" ? (
+        notifications.length === 0 ? (
+          <div className="sh-card text-center py-10 text-sm text-[#6B7280]">
+            {isAr ? "لا توجد إشعارات حالياً." : "No notifications yet."}
+          </div>
         ) : (
-          reviews.map((rev) => {
-            const allowed = rev.permissions?.allowedStatuses || [];
-            return (
-              <div
-                key={rev.r_id}
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: "10px",
-                  padding: "12px 14px",
-                  border: "1px solid var(--border-stone)",
-                  borderRadius: "10px",
-                  background: "var(--bg-canvas)",
-                }}
-              >
-                <div>
-                  <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
-                    <strong>{rev.post?.title || "Completed Contract"}</strong>
-                    {rev.rating != null && (
-                      <span className="sh-tag sh-tag--bronze tabular-nums">{rev.rating} / 5</span>
-                    )}
-                    <span className="sh-tag">{rev.status}</span>
+          <div className="space-y-2.5">
+            {notifications.map((noti) => {
+              const id = noti.noti_id || noti.id;
+              const isUnread = noti.status === NOTIFICATION_STATUSES.UNREAD;
+              return (
+                <div
+                  key={id}
+                  className={`sh-card !py-3.5 flex flex-wrap items-center justify-between gap-3 ${
+                    isUnread ? "border-s-4 border-s-[#8C6D53] bg-[#F5F1ED]/40" : ""
+                  }`}
+                >
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-semibold text-[#374151] m-0">
+                      {noti.message}
+                    </p>
+                    <span className="text-[11px] text-[#6B7280] tabular-nums">
+                      {formatDate(noti.created_at, isAr ? "ar-EG" : "en-US")}
+                    </span>
                   </div>
-                  <div style={{ fontSize: "13px", color: "var(--ink-secondary)", marginTop: "4px" }}>
-                    By {rev.author?.name || "Client"}
-                    {rev.comment ? ` · "${rev.comment}"` : ""}
+
+                  <div className="flex items-center gap-2">
+                    {noti.link && (
+                      <Link
+                        to={noti.link}
+                        onClick={() => isUnread && handleMarkRead(id)}
+                        className="sh-btn !min-h-8 !px-3 !text-xs"
+                      >
+                        {isAr ? "عرض" : "Open"}
+                      </Link>
+                    )}
+                    {isUnread && (
+                      <button
+                        type="button"
+                        onClick={() => handleMarkRead(id)}
+                        className="text-xs font-bold text-[#8C6D53] hover:underline cursor-pointer"
+                      >
+                        {isAr ? "تحديد كمقروء" : "Mark Read"}
+                      </button>
+                    )}
                   </div>
                 </div>
-
-                {isAdmin && allowed.length > 0 && (
-                  <div style={{ display: "flex", gap: "8px" }}>
-                    {allowed.map((nextStatus) => (
-                      <button
-                        key={nextStatus}
-                        type="button"
-                        className="sh-btn"
-                        disabled={busyId === rev.r_id}
-                        onClick={() => handleReviewStatusToggle(rev.r_id, nextStatus)}
-                      >
-                        Set {nextStatus}
-                      </button>
-                    ))}
-                  </div>
-                )}
+              );
+            })}
+          </div>
+        )
+      ) : reviews.length === 0 ? (
+        <div className="sh-card text-center py-10 text-sm text-[#6B7280]">
+          {isAr ? "لا توجد تقييمات منشورة بعد." : "No published reviews yet."}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {reviews.map((rev) => (
+            <article key={rev.review_id || rev.id} className="sh-card space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-bold text-[#8C6D53] tabular-nums">
+                  {"★".repeat(Number(rev.rating) || 5)} ({rev.rating}/5)
+                </span>
+                <span className="text-xs text-[#6B7280] tabular-nums">
+                  {formatDate(rev.created_at, isAr ? "ar-EG" : "en-US")}
+                </span>
               </div>
-            );
-          })
-        )}
-      </section>
+              {rev.comment && (
+                <p className="text-xs text-[#4B5563] m-0 leading-relaxed">
+                  {rev.comment}
+                </p>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

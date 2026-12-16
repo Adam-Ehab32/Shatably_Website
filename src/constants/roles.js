@@ -1,75 +1,58 @@
-export const ROLE_CATEGORIES = {
-  CLIENT: "CLIENT",
-  PROVIDER: "PROVIDER",
-  ADMIN: "ADMIN",
-};
+export const ROLES = Object.freeze({
+  CLIENT: "client",
+  PROVIDER: "provider",
+  ADMIN: "admin",
+});
 
-export const ROLES = {
-  INDIVIDUAL_CLIENT: "INDIVIDUAL_CLIENT",
-  ORGANIZATION_CLIENT: "ORGANIZATION_CLIENT",
-  CRAFTSMAN: "CRAFTSMAN",
-  CONTRACTING_COMPANY: "CONTRACTING_COMPANY",
-  TEAM: "TEAM",
+export const ADMIN_ROLES = Object.freeze({
   SUPER_ADMIN: "SUPER_ADMIN",
-  ADMIN: "ADMIN",
-};
+  MODERATOR: "MODERATOR",
+});
 
-export const SYSTEM_ROLES = [
-  {
-    role: ROLES.INDIVIDUAL_CLIENT,
-    category: ROLE_CATEGORIES.CLIENT,
-    labelEn: "Individual Client",
-    labelAr: "عميل فردي",
-    description: "Home or property owner who posts jobs and hires providers.",
-  },
-  {
-    role: ROLES.ORGANIZATION_CLIENT,
-    category: ROLE_CATEGORIES.CLIENT,
-    labelEn: "Organization Client",
-    labelAr: "عميل مؤسسي / شركة",
-    description: "Organization or company requesting work through one representative account.",
-  },
-  {
-    role: ROLES.CRAFTSMAN,
-    category: ROLE_CATEGORIES.PROVIDER,
-    labelEn: "Independent Worker / Craftsman",
-    labelAr: "فني / حرفي مستقل",
-    description: "Individual skilled worker with one or more trades.",
-  },
-  {
-    role: ROLES.CONTRACTING_COMPANY,
-    category: ROLE_CATEGORIES.PROVIDER,
-    labelEn: "Contracting Company",
-    labelAr: "شركة مقاولات",
-    description: "Company providing services and bidding on client jobs.",
-  },
-  {
-    role: ROLES.TEAM,
-    category: ROLE_CATEGORIES.PROVIDER,
-    labelEn: "Provider Team",
-    labelAr: "فريق عمل",
-    description: "Provider specialization led by one worker with joined team members.",
-  },
-  {
-    role: ROLES.SUPER_ADMIN,
-    category: ROLE_CATEGORIES.ADMIN,
-    labelEn: "Super Admin",
-    labelAr: "مدير النظام الرئيسي",
-    description: "Administrator managing admin accounts, roles, finance settings, and reports.",
-  },
-  {
-    role: ROLES.ADMIN,
-    category: ROLE_CATEGORIES.ADMIN,
-    labelEn: "Platform Administrator",
-    labelAr: "مسؤول المنصة",
-    description: "Administrator handling provider verification, payment approval, and moderation.",
-  },
-];
+export const PROVIDER_TYPES = Object.freeze({
+  WORKER: "worker",
+  CONTRACTING_COMPANY: "contracting_company",
+});
 
-export const ADMIN_ROLES = [ROLES.SUPER_ADMIN, ROLES.ADMIN];
-export const CLIENT_ROLES = [ROLES.INDIVIDUAL_CLIENT, ROLES.ORGANIZATION_CLIENT];
-export const PROVIDER_ROLES = [
-  ROLES.CRAFTSMAN,
-  ROLES.CONTRACTING_COMPANY,
-  ROLES.TEAM,
-];
+export function normalizeRole(user) {
+  if (!user) return null;
+  const raw = String(user.role || "").toLowerCase();
+  if (raw === ROLES.CLIENT || raw === ROLES.PROVIDER || raw === ROLES.ADMIN) {
+    return raw;
+  }
+  if (user.admin || user.admin_role) return ROLES.ADMIN;
+  if (user.provider) return ROLES.PROVIDER;
+  if (user.client) return ROLES.CLIENT;
+  return null;
+}
+
+export function isSuperAdmin(user) {
+  return (
+    normalizeRole(user) === ROLES.ADMIN &&
+    String(user?.admin_role || user?.admin?.role || "").toUpperCase() === ADMIN_ROLES.SUPER_ADMIN
+  );
+}
+
+export function getRoleDisplayLabel(user, lang = "ar") {
+  const role = normalizeRole(user);
+  if (role === ROLES.CLIENT) {
+    return lang === "ar" ? "عميل / مالك عقار" : "Client";
+  }
+  if (role === ROLES.PROVIDER) {
+    const pType = user?.provider?.provider_type;
+    if (pType === PROVIDER_TYPES.CONTRACTING_COMPANY) {
+      return lang === "ar" ? "شركة مقاولات وتشطيبات" : "Contracting Company";
+    }
+    return lang === "ar" ? "فني / مقاول مستقل" : "Individual Worker";
+  }
+  if (role === ROLES.ADMIN) {
+    return isSuperAdmin(user)
+      ? lang === "ar"
+        ? "مدير النظام الرئيسي"
+        : "Super Admin"
+      : lang === "ar"
+      ? "مشرف المنصة"
+      : "Moderator";
+  }
+  return lang === "ar" ? "زائر" : "Guest";
+}

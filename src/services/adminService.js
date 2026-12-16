@@ -13,6 +13,7 @@ function buildQuery(params = {}) {
 }
 
 export const adminService = {
+  // Super Admin endpoints (`/api/v1/admin/*`)
   listAdmins() {
     return apiRequest(API_CONFIG.endpoints.adminAdmins, {
       method: "GET",
@@ -34,14 +35,21 @@ export const adminService = {
   },
 
   getStats({ from, to } = {}) {
-    return apiRequest(`${API_CONFIG.endpoints.adminStats}${buildQuery({ from, to })}`, {
-      method: "GET",
-    });
+    return apiRequest(
+      `${API_CONFIG.endpoints.adminStats}${buildQuery({ from, to })}`,
+      {
+        method: "GET",
+      }
+    );
   },
 
   getReport(type, { from, to, format = "json" } = {}) {
     return apiRequest(
-      `${API_CONFIG.endpoints.adminReports}/${type}${buildQuery({ from, to, format })}`,
+      `${API_CONFIG.endpoints.adminReports}/${type}${buildQuery({
+        from,
+        to,
+        format,
+      })}`,
       {
         method: "GET",
       }
@@ -56,28 +64,20 @@ export const adminService = {
     })}`;
   },
 
-  listApprovals() {
-    return apiRequest(API_CONFIG.endpoints.approvals, {
+  // Shared Moderator + Super Admin user governance (`/api/v1/users`)
+  listUsers(params = {}) {
+    return apiRequest(`${API_CONFIG.endpoints.users}${buildQuery(params)}`, {
       method: "GET",
     });
   },
 
-  updateApproval(id, status) {
-    return apiRequest(`${API_CONFIG.endpoints.approvals}/${id}`, {
+  updateUserStatus(userId, { status, reason } = {}) {
+    return apiRequest(`${API_CONFIG.endpoints.users}/${userId}/status`, {
       method: "PATCH",
-      body: { status },
-    });
-  },
-
-  listComplaints() {
-    return apiRequest(API_CONFIG.endpoints.complaints, {
-      method: "GET",
-    });
-  },
-
-  resolveComplaint(id) {
-    return apiRequest(`${API_CONFIG.endpoints.complaints}/${id}/resolve`, {
-      method: "PATCH",
+      body: {
+        status,
+        ...(reason ? { reason } : {}),
+      },
     });
   },
 };

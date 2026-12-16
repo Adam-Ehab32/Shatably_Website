@@ -1,452 +1,288 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { applicationService } from "../../services/applicationService.js";
-import { invitationService } from "../../services/invitationsService.js";
-import FriendlyAlert from "../../components/ui/FriendlyAlert.jsx";
+import { ROLES, normalizeRole } from "../../constants/roles.js";
+import { APPLICATION_STATUSES } from "../../constants/statuses.js";
+import { formatCurrency, formatDate } from "../../utils/formatters.js";
 import { buildFriendlyError } from "../../utils/friendlyError.js";
-import { jobService } from "../../services/jobService.js";
+import Badge from "../../components/ui/Badge.jsx";
+import FriendlyAlert from "../../components/ui/FriendlyAlert.jsx";
 
 export default function ProposalsPage() {
   const { user } = useAuth();
-  const isProvider = user?.role === "provider" || user?.role === "PROVIDER";
-  const isClient = user?.role === "client" || user?.role === "CLIENT";
+  const [searchParams] = useSearchParams();
+  const lang = document.documentElement.lang === "en" ? "en" : "ar";
+  const isAr = lang === "ar";
+  const role = normalizeRole(user);
+  const isClient = role === ROLES.CLIENT;
+  const isProvider = role === ROLES.PROVIDER;
 
-  const [applications, setApplications] = useState([]);
-  const [invitations, setInvitations] = useState([]);
-  const [openPosts, setOpenPosts] = useState([]);
+  const postIdFilter = searchParams.get("postId") || "";
+  const [statusFilter, setStatusFilter] = useState("");
+  const [proposals, setProposals] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [busyId, setBusyId] = useState("");
   const [errorAlert, setErrorAlert] = useState(null);
+  const [actingId, setActingId] = useState(null);
 
-  const [applyForm, setApplyForm] = useState({
-    postId: "",
-    bid: "1500",
-    start_date: "",
-    duration: "2 weeks",
-    message: "",
-    milestoneTitle: "Initial milestone",
-    milestoneDueDate: "",
-  });
-
-  const [inviteForm, setInviteForm] = useState({
-    postId: "",
-    provider_id: "",
-    message: "",
-  });
-
-  const loadAll = useCallback(async () => {
-    setErrorAlert(null);
+  const loadProposals = useCallback(async () => {
     try {
       setLoading(true);
-      const [appsRes, invsRes, postsRes] = await Promise.all([
-        applicationService.list(),
-        invitationService.list(),
-        jobService.list({ limit: 50 }),
-      ]);
-
-      const appItems = appsRes?.data?.items || [];
-      const invItems = invsRes?.data?.items || [];
-      const postItems = postsRes?.data?.items || [];
-
-      setApplications(appItems);
-      setInvitations(invItems);
-      setOpenPosts(postItems);
-
-      if (postItems.length > 0) {
-        setApplyForm((prev) => ({
-          ...prev,
-          postId: prev.postId || postItems[0].post_id,
-        }));
-        setInviteForm((prev) => ({
-          ...prev,
-          postId: prev.postId || postItems[0].post_id,
-        }));
-      }
+      setErrorAlert(null);
+      const res = await applicationService.list({
+        ...(postIdFilter ? { postId: postIdFilter } : {}),
+        ...(statusFilter ? { status: statusFilter } : {}),
+        limit: 30,
+      });
+      setProposals(res?.data?.items || res?.items || []);
     } catch (err) {
-      setErrorAlert(err?.friendly || buildFriendlyError(err, document.documentElement.lang || "ar"));
+      setErrorAlert(err?.friendly || buildFriendlyError(err, lang));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [postIdFilter, statusFilter, lang]);
 
   useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+    loadProposals();
+  }, [loadProposals]);
 
-  const handleSubmitApplication = async (e) => {
-    e.preventDefault();
-    setErrorAlert(null);
-    const bidNum = Number(applyForm.bid);
-    if (!applyForm.postId || !bidNum || bidNum <= 0) {
-      setErrorAlert({ title: "بيانات العرض غير مكتملة", cause: "يرجى اختيار المشروع وإدخال قيمة عرض صحيحة.", solution: "اختر المشروع من القائمة واكتب مبلغاً أكبر من صفر ثم أعد الإرسال." });
-      return;
-    }
-
-    const startDate = applyForm.start_date || new Date().toISOString().slice(0, 10);
-    const dueDate = applyForm.milestoneDueDate || startDate;
-
+  const handleStatusChange = async (appId, nextStatus) => {
     try {
-      setSubmitting(true);
-      await applicationService.create(applyForm.postId, {
-        bid: bidNum,
-        start_date: startDate,
-        duration: applyForm.duration.trim() || "2 weeks",
-        ...(applyForm.message.trim() ? { message: applyForm.message.trim() } : {}),
-        milestones: [
-          {
-            title: applyForm.milestoneTitle.trim() || "Project delivery",
-            amount: bidNum,
-            due_date: dueDate,
-          },
-        ],
-      });
-      setApplyForm((prev) => ({ ...prev, message: "" }));
-      await loadAll();
+      setActingId(appId);
+      setErrorAlert(null);
+      await applicationService.updateStatus(appId, { status: nextStatus });
+      loadProposals();
     } catch (err) {
-      setErrorAlert(err?.friendly || buildFriendlyError(err, document.documentElement.lang || "ar"));
+      setErrorAlert(err?.friendly || buildFriendlyError(err, lang));
     } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleSendInvitation = async (e) => {
-    e.preventDefault();
-    setErrorAlert(null);
-    if (!inviteForm.postId || !inviteForm.provider_id.trim()) {
-      setErrorAlert({ title: "بيانات الدعوة غير مكتملة", cause: "لم يتم تحديد المشروع أو معرف مقدم الخدمة.", solution: "اختر المشروع وأدخل معرف مقدم الخدمة الصحيح ثم أعد الإرسال." });
-      return;
-    }
-
-    try {
-      setSubmitting(true);
-      await invitationService.create(inviteForm.postId, {
-        provider_id: inviteForm.provider_id.trim(),
-        ...(inviteForm.message.trim() ? { message: inviteForm.message.trim() } : {}),
-      });
-      setInviteForm((prev) => ({ ...prev, provider_id: "", message: "" }));
-      await loadAll();
-    } catch (err) {
-      setErrorAlert(err?.friendly || buildFriendlyError(err, document.documentElement.lang || "ar"));
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleApplicationAction = async (appId, status) => {
-    setErrorAlert(null);
-    try {
-      setBusyId(appId);
-      await applicationService.updateStatus(appId, { status });
-      await loadAll();
-    } catch (err) {
-      setErrorAlert(err?.friendly || buildFriendlyError(err, document.documentElement.lang || "ar"));
-    } finally {
-      setBusyId("");
-    }
-  };
-
-  const handleDeclineInvitation = async (invId) => {
-    setErrorAlert(null);
-    try {
-      setBusyId(invId);
-      await invitationService.updateStatus(invId, { status: "DECLINED" });
-      await loadAll();
-    } catch (err) {
-      setErrorAlert(err?.friendly || buildFriendlyError(err, document.documentElement.lang || "ar"));
-    } finally {
-      setBusyId("");
-    }
-  };
-
-  const handleCancelInvitation = async (invId) => {
-    setErrorAlert(null);
-    try {
-      setBusyId(invId);
-      await invitationService.cancel(invId);
-      await loadAll();
-    } catch (err) {
-      setErrorAlert(err?.friendly || buildFriendlyError(err, document.documentElement.lang || "ar"));
-    } finally {
-      setBusyId("");
+      setActingId(null);
     }
   };
 
   return (
-    <div style={{ display: "grid", gap: "20px" }}>
-      {isProvider && (
-        <section className="sh-card" style={{ display: "grid", gap: "12px" }}>
-          <h1 style={{ margin: 0, fontSize: "20px" }}>Submit Application &amp; Milestones</h1>
-          <form
-            onSubmit={handleSubmitApplication}
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-              gap: "10px",
-            }}
-          >
-            <select
-              className="sh-select"
-              value={applyForm.postId}
-              onChange={(e) => setApplyForm((p) => ({ ...p, postId: e.target.value }))}
-            >
-              {openPosts.map((post) => (
-                <option key={post.post_id} value={post.post_id}>
-                  {post.title}
-                </option>
-              ))}
-            </select>
+    <div className="space-y-6">
+      {/* Header & Filter */}
+      <section className="sh-card flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <span className="text-xs font-bold uppercase tracking-wider text-[#8C6D53]">
+            {isClient
+              ? isAr
+                ? "العروض المستلمة على مشاريعك"
+                : "INCOMING CLIENT PROPOSALS"
+              : isAr
+              ? "عروض الأسعار المقدمة منك"
+              : "SUBMITTED PROVIDER BIDS"}
+          </span>
+          <h1 className="text-xl font-bold text-[#374151] mt-1 mb-0">
+            {isClient
+              ? isAr
+                ? "مراجعة وقبول عروض التنفيذ"
+                : "Review & Accept Proposals"
+              : isAr
+              ? "سجل عروضي الفنية والمالية"
+              : "My Proposals & Bids"}
+          </h1>
+        </div>
 
-            <input
-              type="number"
-              min="0.01"
-              step="0.01"
-              className="sh-input tabular-nums"
-              placeholder="Bid (EGP)"
-              value={applyForm.bid}
-              onChange={(e) => setApplyForm((p) => ({ ...p, bid: e.target.value }))}
-              required
-            />
-
-            <input
-              type="date"
-              className="sh-input tabular-nums"
-              value={applyForm.start_date}
-              onChange={(e) => setApplyForm((p) => ({ ...p, start_date: e.target.value }))}
-              required
-            />
-
-            <input
-              className="sh-input"
-              placeholder="Duration (e.g. 3 weeks)"
-              value={applyForm.duration}
-              onChange={(e) => setApplyForm((p) => ({ ...p, duration: e.target.value }))}
-              required
-            />
-
-            <input
-              className="sh-input"
-              placeholder="Milestone title"
-              value={applyForm.milestoneTitle}
-              onChange={(e) => setApplyForm((p) => ({ ...p, milestoneTitle: e.target.value }))}
-              required
-            />
-
-            <input
-              type="date"
-              className="sh-input tabular-nums"
-              value={applyForm.milestoneDueDate}
-              onChange={(e) => setApplyForm((p) => ({ ...p, milestoneDueDate: e.target.value }))}
-              required
-            />
-
-            <input
-              className="sh-input"
-              style={{ gridColumn: "1 / -1" }}
-              placeholder="Proposal message (optional)"
-              value={applyForm.message}
-              onChange={(e) => setApplyForm((p) => ({ ...p, message: e.target.value }))}
-            />
-
-            <div style={{ gridColumn: "1 / -1" }}>
-              <button type="submit" className="sh-btn sh-btn--bronze" disabled={submitting}>
-                {submitting ? "Submitting..." : "Submit Application"}
-              </button>
-            </div>
-          </form>
-        </section>
-      )}
-
-      {isClient && (
-        <section className="sh-card" style={{ display: "grid", gap: "12px" }}>
-          <h1 style={{ margin: 0, fontSize: "20px" }}>Invite Verified Provider</h1>
-          <form
-            onSubmit={handleSendInvitation}
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
-              gap: "10px",
-            }}
-          >
-            <select
-              className="sh-select"
-              value={inviteForm.postId}
-              onChange={(e) => setInviteForm((p) => ({ ...p, postId: e.target.value }))}
-            >
-              {openPosts.map((post) => (
-                <option key={post.post_id} value={post.post_id}>
-                  {post.title} ({post.status})
-                </option>
-              ))}
-            </select>
-
-            <input
-              className="sh-input"
-              placeholder="Provider User UUID"
-              value={inviteForm.provider_id}
-              onChange={(e) => setInviteForm((p) => ({ ...p, provider_id: e.target.value }))}
-              required
-            />
-
-            <input
-              className="sh-input"
-              placeholder="Invitation note (optional)"
-              value={inviteForm.message}
-              onChange={(e) => setInviteForm((p) => ({ ...p, message: e.target.value }))}
-            />
-
-            <button type="submit" className="sh-btn sh-btn--bronze" disabled={submitting}>
-              {submitting ? "Sending..." : "Send Invitation"}
-            </button>
-          </form>
-        </section>
-      )}
+        <select
+          className="sh-select max-w-xs"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+        >
+          <option value="">{isAr ? "جميع الحالات" : "All Statuses"}</option>
+          <option value={APPLICATION_STATUSES.PENDING}>
+            {isAr ? "قيد المراجعة" : "Pending"}
+          </option>
+          <option value={APPLICATION_STATUSES.ACCEPTED}>
+            {isAr ? "مقبول (تم التعاقد)" : "Accepted"}
+          </option>
+          <option value={APPLICATION_STATUSES.REJECTED}>
+            {isAr ? "مرفوض" : "Rejected"}
+          </option>
+          <option value={APPLICATION_STATUSES.WITHDRAWN}>
+            {isAr ? "مسحوب" : "Withdrawn"}
+          </option>
+        </select>
+      </section>
 
       <FriendlyAlert error={errorAlert} onDismiss={() => setErrorAlert(null)} />
 
-      <section className="sh-card" style={{ display: "grid", gap: "12px" }}>
-        <h2 style={{ margin: 0, fontSize: "18px" }}>Applications</h2>
-        {loading ? (
-          <div style={{ fontSize: "14px", color: "var(--ink-secondary)" }}>Loading applications...</div>
-        ) : applications.length === 0 ? (
-          <div style={{ fontSize: "14px", color: "var(--ink-secondary)" }}>No applications found.</div>
-        ) : (
-          applications.map((app) => {
-            const perms = app.permissions || {};
+      {loading ? (
+        <div className="space-y-3">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="sh-card space-y-2">
+              <div className="sh-skeleton h-5 w-1/2" />
+              <div className="sh-skeleton h-14 w-full" />
+            </div>
+          ))}
+        </div>
+      ) : proposals.length === 0 ? (
+        <div className="sh-card text-center py-12 space-y-3">
+          <p className="text-base font-bold text-[#374151] m-0">
+            {isAr ? "لا توجد عروض مطابقة حالياً" : "No proposals found"}
+          </p>
+          <Link to="/jobs" className="sh-btn sh-btn--bronze">
+            {isClient
+              ? isAr
+                ? "العودة إلى مشاريعي"
+                : "Back to My Jobs"
+              : isAr
+              ? "تصفح المشاريع المفتوحة"
+              : "Browse Open Jobs"}
+          </Link>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {proposals.map((app) => {
+            const appId = app.app_id || app.id;
+            const post = app.jobPost || {};
+            const provider = app.provider || {};
+            const providerName =
+              provider.company_name ||
+              [provider.fname, provider.lname].filter(Boolean).join(" ") ||
+              (isAr ? "مقدم خدمة" : "Provider");
+
             return (
-              <div
-                key={app.app_id}
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: "12px",
-                  padding: "14px",
-                  border: "1px solid var(--border-stone)",
-                  borderRadius: "10px",
-                  background: "var(--bg-canvas)",
-                }}
-              >
-                <div style={{ display: "grid", gap: "4px" }}>
-                  <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
-                    <strong>{app.jobPost?.title || "Job Application"}</strong>
-                    <span className="sh-tag sh-tag--bronze">{app.status}</span>
+              <article key={appId} className="sh-card space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h2 className="text-base font-bold text-[#374151] m-0">
+                        {post.title || (isAr ? "مشروع تشطيب" : "Finishing Project")}
+                      </h2>
+                      <Badge status={app.status} lang={lang} />
+                    </div>
+                    <p className="text-xs text-[#6B7280] m-0 tabular-nums">
+                      {isClient && (
+                        <>
+                          {isAr ? "مقدم العرض: " : "Applicant: "}
+                          <strong className="text-[#374151]">{providerName}</strong>
+                          {provider.avg_rating !== undefined &&
+                            ` (★ ${Number(provider.avg_rating || 0).toFixed(1)})`}{" "}
+                          ·{" "}
+                        </>
+                      )}
+                      {isAr ? "المدة: " : "Duration: "}
+                      <strong className="text-[#374151]">{app.duration}</strong> ·{" "}
+                      {isAr ? "البدء المقترح: " : "Start: "}
+                      {formatDate(app.start_date, isAr ? "ar-EG" : "en-US")}
+                    </p>
                   </div>
-                  <div className="tabular-nums" style={{ fontSize: "13px", color: "var(--ink-secondary)" }}>
-                    Bid: <strong>{Number(app.bid).toLocaleString()} EGP</strong> · Duration: {app.duration}
-                    {app.provider ? ` · Provider: ${app.provider.fname} ${app.provider.lname}` : ""}
+
+                  <div className="text-end">
+                    <span className="text-[11px] text-[#6B7280] block">
+                      {isAr ? "إجمالي قيمة العرض" : "Total Bid Amount"}
+                    </span>
+                    <strong className="text-lg font-bold text-[#8C6D53] tabular-nums">
+                      {formatCurrency(app.bid, "EGP")}
+                    </strong>
                   </div>
                 </div>
 
-                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                  {perms.canAccept && (
-                    <button
-                      type="button"
-                      className="sh-btn sh-btn--bronze"
-                      disabled={busyId === app.app_id}
-                      onClick={() => handleApplicationAction(app.app_id, "ACCEPTED")}
-                    >
-                      Accept &amp; Create Contract
-                    </button>
-                  )}
-                  {perms.canDecline && (
-                    <button
-                      type="button"
-                      className="sh-btn"
-                      disabled={busyId === app.app_id}
-                      onClick={() => handleApplicationAction(app.app_id, "REJECTED")}
-                    >
-                      Decline
-                    </button>
-                  )}
-                  {perms.canWithdraw && (
-                    <button
-                      type="button"
-                      className="sh-btn"
-                      disabled={busyId === app.app_id}
-                      onClick={() => handleApplicationAction(app.app_id, "WITHDRAWN")}
-                    >
-                      Withdraw
-                    </button>
-                  )}
-                  {app.contract?.c_id && (
-                    <Link
-                      to="/milestones"
-                      state={{ contractId: app.contract.c_id }}
-                      className="sh-btn sh-btn--bronze"
-                    >
-                      Open Contract
-                    </Link>
-                  )}
+                {app.message && (
+                  <p className="text-xs text-[#4B5563] bg-[#F7F6F3] border border-[#E2E0DC] rounded-lg p-3 m-0">
+                    {app.message}
+                  </p>
+                )}
+
+                {/* Proposed Milestones Preview */}
+                {Array.isArray(app.milestones) && app.milestones.length > 0 && (
+                  <div className="space-y-1.5">
+                    <span className="text-xs font-bold text-[#374151]">
+                      {isAr
+                        ? `جدول المراحل المقترحة (${app.milestones.length})`
+                        : `Proposed Milestones (${app.milestones.length})`}
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                      {app.milestones.map((m, idx) => (
+                        <div
+                          key={m.milestone_id || idx}
+                          className="p-2.5 rounded-lg bg-[#F7F6F3] border border-[#E2E0DC] text-xs flex items-center justify-between gap-2"
+                        >
+                          <span className="truncate font-semibold text-[#374151]">
+                            {idx + 1}. {m.title}
+                          </span>
+                          <span className="font-bold text-[#8C6D53] tabular-nums shrink-0">
+                            {formatCurrency(m.amount, "EGP")}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Role-based Actions */}
+                <div className="pt-3 border-t border-[#E2E0DC] flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    {app.status === APPLICATION_STATUSES.ACCEPTED && (
+                      <>
+                        <Link
+                          to="/contracts"
+                          className="sh-btn sh-btn--primary !min-h-9 !text-xs"
+                        >
+                          {isAr ? "فتح العقد والمراحل" : "Open Contract"}
+                        </Link>
+                        <Link
+                          to="/messages"
+                          className="sh-btn !min-h-9 !text-xs"
+                        >
+                          {isAr ? "فتح المحادثة" : "Open Chat"}
+                        </Link>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {isClient && app.status === APPLICATION_STATUSES.PENDING && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={actingId === appId}
+                          onClick={() =>
+                            handleStatusChange(appId, APPLICATION_STATUSES.ACCEPTED)
+                          }
+                          className="sh-btn sh-btn--bronze !min-h-9 !text-xs"
+                        >
+                          {actingId === appId
+                            ? isAr
+                              ? "جاري التعاقد..."
+                              : "Accepting..."
+                            : isAr
+                            ? "قبول العرض وإنشاء عقد"
+                            : "Accept & Create Contract"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={actingId === appId}
+                          onClick={() =>
+                            handleStatusChange(appId, APPLICATION_STATUSES.REJECTED)
+                          }
+                          className="sh-btn !min-h-9 !text-xs !text-[#9E4747]"
+                        >
+                          {isAr ? "رفض العرض" : "Reject"}
+                        </button>
+                      </>
+                    )}
+
+                    {isProvider && app.status === APPLICATION_STATUSES.PENDING && (
+                      <button
+                        type="button"
+                        disabled={actingId === appId}
+                        onClick={() =>
+                          handleStatusChange(appId, APPLICATION_STATUSES.WITHDRAWN)
+                        }
+                        className="sh-btn !min-h-9 !text-xs !text-[#9E4747]"
+                      >
+                        {isAr ? "سحب العرض" : "Withdraw Bid"}
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
+              </article>
             );
-          })
-        )}
-      </section>
-
-      <section className="sh-card" style={{ display: "grid", gap: "12px" }}>
-        <h2 style={{ margin: 0, fontSize: "18px" }}>Invitations</h2>
-        {invitations.length === 0 ? (
-          <div style={{ fontSize: "14px", color: "var(--ink-secondary)" }}>No invitations found.</div>
-        ) : (
-          invitations.map((inv) => {
-            const perms = inv.permissions || {};
-            return (
-              <div
-                key={inv.inv_id}
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: "12px",
-                  padding: "14px",
-                  border: "1px solid var(--border-stone)",
-                  borderRadius: "10px",
-                  background: "var(--bg-canvas)",
-                }}
-              >
-                <div>
-                  <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
-                    <strong>{inv.jobPost?.title || "Post Invitation"}</strong>
-                    <span className="sh-tag sh-tag--bronze">{inv.status}</span>
-                  </div>
-                  <div style={{ fontSize: "13px", color: "var(--ink-secondary)", marginTop: "4px" }}>
-                    {inv.provider ? `Provider: ${inv.provider.fname} ${inv.provider.lname}` : ""}
-                    {inv.message ? ` · "${inv.message}"` : ""}
-                  </div>
-                </div>
-
-                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                  {perms.canDecline && (
-                    <button
-                      type="button"
-                      className="sh-btn"
-                      disabled={busyId === inv.inv_id}
-                      onClick={() => handleDeclineInvitation(inv.inv_id)}
-                    >
-                      Decline
-                    </button>
-                  )}
-                  {perms.canCancel && (
-                    <button
-                      type="button"
-                      className="sh-btn"
-                      disabled={busyId === inv.inv_id}
-                      onClick={() => handleCancelInvitation(inv.inv_id)}
-                    >
-                      Cancel
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })
-        )}
-      </section>
+          })}
+        </div>
+      )}
     </div>
   );
 }

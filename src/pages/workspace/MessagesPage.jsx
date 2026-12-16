@@ -1,210 +1,236 @@
 import { useCallback, useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { chatService } from "../../services/chatService.js";
-import FriendlyAlert from "../../components/ui/FriendlyAlert.jsx";
+import { formatDate } from "../../utils/formatters.js";
 import { buildFriendlyError } from "../../utils/friendlyError.js";
+import FriendlyAlert from "../../components/ui/FriendlyAlert.jsx";
 
 export default function MessagesPage() {
   const { user } = useAuth();
-  const { state } = useLocation();
+  const lang = document.documentElement.lang === "en" ? "en" : "ar";
+  const isAr = lang === "ar";
+
   const [chats, setChats] = useState([]);
-  const [activeChatId, setActiveChatId] = useState("");
+  const [selectedChatId, setSelectedChatId] = useState("");
   const [messages, setMessages] = useState([]);
-  const [nextCursor, setNextCursor] = useState(null);
   const [draft, setDraft] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loadingChats, setLoadingChats] = useState(true);
+  const [loadingMsgs, setLoadingMsgs] = useState(false);
   const [sending, setSending] = useState(false);
   const [errorAlert, setErrorAlert] = useState(null);
 
-  const isAdmin = user?.role === "admin" || user?.role === "ADMIN";
-
   const loadChats = useCallback(async () => {
-    if (isAdmin) {
-      setLoading(false);
-      return;
-    }
-    setErrorAlert(null);
     try {
-      setLoading(true);
-      if (state?.counterpartId && user?.role) {
-        const openPayload =
-          user.role === "client"
-            ? { provider_id: state.counterpartId }
-            : { client_id: state.counterpartId };
-        const opened = await chatService.openChat(openPayload).catch(() => null);
-        const openedId = opened?.data?.chat?.chat_id || opened?.data?.chat_id;
-        if (openedId) setActiveChatId(openedId);
-      }
-
+      setLoadingChats(true);
       const res = await chatService.list();
-      const items = res?.data?.items || res?.data?.chats || [];
-      setChats(items);
-      if (!activeChatId && items.length > 0) {
-        setActiveChatId(items[0].chat_id);
+      const list = res?.data?.chats || res?.data?.items || res?.chats || [];
+      setChats(list);
+      if (list.length > 0 && !selectedChatId) {
+        setSelectedChatId(list[0].chat_id || list[0].id);
       }
     } catch (err) {
-      setErrorAlert(err?.friendly || buildFriendlyError(err, document.documentElement.lang || "ar"));
+      setErrorAlert(err?.friendly || buildFriendlyError(err, lang));
     } finally {
-      setLoading(false);
+      setLoadingChats(false);
     }
-  }, [isAdmin, state?.counterpartId, user?.role, activeChatId]);
+  }, [selectedChatId, lang]);
+
+  const loadMessages = useCallback(async () => {
+    if (!selectedChatId) return;
+    try {
+      setLoadingMsgs(true);
+      const res = await chatService.getMessages(selectedChatId, { limit: 40 });
+      const raw = res?.data?.messages || res?.data?.items || res?.messages || [];
+      // API returns newest-first; reverse for chronological conversation view
+      setMessages([...raw].reverse());
+      await chatService.markRead(selectedChatId).catch(() => {});
+    } catch (err) {
+      setErrorAlert(err?.friendly || buildFriendlyError(err, lang));
+    } finally {
+      setLoadingMsgs(false);
+    }
+  }, [selectedChatId, lang]);
 
   useEffect(() => {
     loadChats();
   }, [loadChats]);
 
-  const loadMessages = useCallback(
-    async (beforeCursor = null) => {
-      if (!activeChatId || isAdmin) return;
-      setErrorAlert(null);
-      try {
-        const res = await chatService.getMessages(activeChatId, {
-          before: beforeCursor || undefined,
-          limit: 30,
-        });
-        const items = (res?.data?.items || []).slice().reverse();
-        setNextCursor(res?.data?.nextCursor || null);
-        setMessages((prev) => (beforeCursor ? [...items, ...prev] : items));
-        if (!beforeCursor) {
-          await chatService.markRead(activeChatId).catch(() => {});
-        }
-      } catch (err) {
-        setErrorAlert(err?.friendly || buildFriendlyError(err, document.documentElement.lang || "ar"));
-      }
-    },
-    [activeChatId, isAdmin]
-  );
-
   useEffect(() => {
-    loadMessages(null);
+    loadMessages();
   }, [loadMessages]);
 
   const handleSend = async (e) => {
     e.preventDefault();
-    if (!draft.trim() || !activeChatId) return;
-    setErrorAlert(null);
+    if (!draft.trim() || !selectedChatId || sending) return;
     try {
       setSending(true);
-      const res = await chatService.sendMessage(activeChatId, draft.trim());
-      const sent = res?.data?.message || res?.data;
-      if (sent) {
-        setMessages((prev) => [...prev, { ...sent, isMine: true }]);
-      } else {
-        await loadMessages(null);
-      }
+      await chatService.sendMessage(selectedChatId, draft.trim());
       setDraft("");
+      await loadMessages();
+      loadChats();
     } catch (err) {
-      setErrorAlert(err?.friendly || buildFriendlyError(err, document.documentElement.lang || "ar"));
+      setErrorAlert(err?.friendly || buildFriendlyError(err, lang));
     } finally {
       setSending(false);
     }
   };
 
-  if (isAdmin) {
-    return (
-      <section className="sh-card">
-        <h1 style={{ margin: "0 0 6px", fontSize: "20px" }}>Direct Messages</h1>
-        <p style={{ margin: 0, fontSize: "14px", color: "var(--ink-secondary)" }}>
-          Direct chats are private between clients and providers.
-        </p>
-      </section>
-    );
-  }
+  const activeChat = chats.find((c) => (c.chat_id || c.id) === selectedChatId);
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(220px, 280px) 1fr", gap: "16px" }}>
-      <aside className="sh-card" style={{ display: "grid", gap: "8px", alignContent: "start" }}>
-        <h2 style={{ margin: "0 0 4px", fontSize: "17px" }}>Conversations</h2>
-        {loading ? (
-          <div style={{ fontSize: "13px", color: "var(--ink-secondary)" }}>Loading chats...</div>
-        ) : chats.length === 0 ? (
-          <div style={{ fontSize: "13px", color: "var(--ink-secondary)" }}>No conversations yet.</div>
-        ) : (
-          chats.map((c) => {
-            const selected = c.chat_id === activeChatId;
-            return (
-              <button
-                key={c.chat_id}
-                type="button"
-                className={`sh-btn ${selected ? "sh-btn--bronze" : ""}`}
-                style={{ justifyContent: "space-between", textAlign: "start" }}
-                onClick={() => setActiveChatId(c.chat_id)}
-              >
-                <span>{c.counterpart?.name || "Conversation"}</span>
-                {Number(c.unreadCount || 0) > 0 && (
-                  <span className="sh-tag tabular-nums">{c.unreadCount}</span>
-                )}
-              </button>
-            );
-          })
-        )}
-      </aside>
+    <div className="space-y-4">
+      <FriendlyAlert error={errorAlert} onDismiss={() => setErrorAlert(null)} />
 
-      <section className="sh-card" style={{ display: "grid", gap: "12px" }}>
-        <h1 style={{ margin: 0, fontSize: "20px" }}>Direct Chat</h1>
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 min-h-[70vh]">
+        {/* Conversations List */}
+        <aside className="sh-card md:col-span-4 !p-0 flex flex-col overflow-hidden">
+          <div className="p-4 border-b border-[#E2E0DC] bg-[#F7F6F3]">
+            <h1 className="text-base font-bold text-[#374151] m-0">
+              {isAr ? "المحادثات المباشرة" : "Project Messages"}
+            </h1>
+          </div>
 
-        <FriendlyAlert error={errorAlert} onDismiss={() => setErrorAlert(null)} />
-
-        {nextCursor && (
-          <button type="button" className="sh-btn" onClick={() => loadMessages(nextCursor)}>
-            Load Older Messages
-          </button>
-        )}
-
-        <div
-          style={{
-            display: "grid",
-            gap: "8px",
-            maxHeight: "360px",
-            overflowY: "auto",
-            padding: "12px",
-            border: "1px solid var(--border-stone)",
-            borderRadius: "10px",
-            background: "var(--bg-canvas)",
-          }}
-        >
-          {messages.length === 0 ? (
-            <div style={{ fontSize: "13.5px", color: "var(--ink-secondary)" }}>
-              No messages in this conversation yet.
-            </div>
-          ) : (
-            messages.map((msg) => (
-              <div
-                key={msg.m_id || msg.id || msg.sent_at}
-                style={{
-                  justifySelf: msg.isMine ? "end" : "start",
-                  maxWidth: "78%",
-                  padding: "10px 12px",
-                  borderRadius: "10px",
-                  border: "1px solid var(--border-stone)",
-                  background: msg.isMine ? "var(--accent-bronze-tint)" : "var(--bg-surface)",
-                }}
-              >
-                <div style={{ fontSize: "14px" }}>{msg.content}</div>
-                {msg.sent_at && (
-                  <div className="tabular-nums" style={{ fontSize: "11px", color: "var(--ink-secondary)", marginTop: "4px" }}>
-                    {new Date(msg.sent_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                  </div>
-                )}
+          <div className="flex-1 overflow-y-auto divide-y divide-[#E2E0DC]">
+            {loadingChats ? (
+              <div className="p-4 space-y-3">
+                <div className="sh-skeleton h-12 w-full" />
+                <div className="sh-skeleton h-12 w-full" />
               </div>
-            ))
-          )}
-        </div>
+            ) : chats.length === 0 ? (
+              <p className="p-6 text-xs text-[#6B7280] text-center m-0">
+                {isAr
+                  ? "لا توجد محادثات نشطة. تبدأ المحادثة بعد التعاقد أو التقديم على مشروع."
+                  : "No active conversations yet."}
+              </p>
+            ) : (
+              chats.map((chat) => {
+                const cid = chat.chat_id || chat.id;
+                const other = chat.counterpart || chat.otherUser || {};
+                const name =
+                  other.company_name ||
+                  [other.fname, other.lname].filter(Boolean).join(" ") ||
+                  (isAr ? "مستخدم شطبلي" : "Shatably User");
+                const isSelected = cid === selectedChatId;
 
-        <form onSubmit={handleSend} style={{ display: "flex", gap: "10px" }}>
-          <input
-            className="sh-input"
-            placeholder="Write a message..."
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            disabled={!activeChatId || sending}
-          />
-          <button type="submit" className="sh-btn sh-btn--bronze" disabled={!activeChatId || sending}>
-            {sending ? "Sending..." : "Send"}
-          </button>
-        </form>
-      </section>
+                return (
+                  <button
+                    key={cid}
+                    type="button"
+                    onClick={() => setSelectedChatId(cid)}
+                    className={`w-full text-start p-4 transition-colors cursor-pointer ${
+                      isSelected ? "bg-[#F5F1ED]" : "bg-white hover:bg-[#F7F6F3]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <strong className="text-sm text-[#374151] truncate">{name}</strong>
+                      {Number(chat.unreadCount) > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-[#8C6D53] text-white text-[10px] font-bold tabular-nums">
+                          {chat.unreadCount}
+                        </span>
+                      )}
+                    </div>
+                    {chat.lastMessage?.content && (
+                      <p className="text-xs text-[#6B7280] truncate mt-1 mb-0">
+                        {chat.lastMessage.content}
+                      </p>
+                    )}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </aside>
+
+        {/* Active Conversation Thread */}
+        <section className="sh-card md:col-span-8 !p-0 flex flex-col overflow-hidden">
+          <div className="p-4 border-b border-[#E2E0DC] bg-[#F7F6F3] flex items-center justify-between">
+            <strong className="text-sm text-[#374151]">
+              {activeChat
+                ? [
+                    activeChat.counterpart?.fname,
+                    activeChat.counterpart?.lname,
+                  ]
+                    .filter(Boolean)
+                    .join(" ") ||
+                  activeChat.counterpart?.company_name ||
+                  (isAr ? "غرفة المحادثة" : "Conversation")
+                : isAr
+                ? "اختر محادثة"
+                : "Select a conversation"}
+            </strong>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#F7F6F3]/40 max-h-[52vh]">
+            {loadingMsgs ? (
+              <div className="sh-skeleton h-20 w-2/3" />
+            ) : messages.length === 0 ? (
+              <p className="text-xs text-[#6B7280] text-center py-10 m-0">
+                {isAr
+                  ? "ابدأ المحادثة لمناقشة تفاصيل المقايسة ومواعيد المعاينة."
+                  : "Send a message to coordinate site visits, materials, and milestones."}
+              </p>
+            ) : (
+              messages.map((msg) => {
+                const isMine = msg.sender_id === user?.u_id;
+                return (
+                  <div
+                    key={msg.msg_id || msg.id}
+                    className={`flex flex-col max-w-[78%] ${
+                      isMine ? "ms-auto items-end" : "me-auto items-start"
+                    }`}
+                  >
+                    <div
+                      className={`px-3.5 py-2.5 rounded-xl text-sm leading-relaxed ${
+                        isMine
+                          ? "bg-[#374151] text-white"
+                          : "bg-white border border-[#E2E0DC] text-[#374151]"
+                      }`}
+                    >
+                      {msg.content}
+                    </div>
+                    {msg.created_at && (
+                      <span className="text-[10px] text-[#6B7280] mt-1 tabular-nums">
+                        {formatDate(msg.created_at, isAr ? "ar-EG" : "en-US")}
+                      </span>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {selectedChatId && (
+            <form
+              onSubmit={handleSend}
+              className="p-3 border-t border-[#E2E0DC] bg-white flex items-center gap-2"
+            >
+              <input
+                type="text"
+                maxLength={2000}
+                className="sh-input flex-1"
+                placeholder={
+                  isAr ? "اكتب رسالتك هنا..." : "Type your message..."
+                }
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+              />
+              <button
+                type="submit"
+                disabled={sending || !draft.trim()}
+                className="sh-btn sh-btn--bronze"
+              >
+                {sending
+                  ? isAr
+                    ? "إرسال..."
+                    : "Sending..."
+                  : isAr
+                  ? "إرسال"
+                  : "Send"}
+              </button>
+            </form>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

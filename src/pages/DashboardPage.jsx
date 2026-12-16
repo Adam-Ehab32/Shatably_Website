@@ -1,17 +1,16 @@
+import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
-import { ROLES } from "../constants/roles.js";
+import { ROLES, normalizeRole } from "../constants/roles.js";
 import ClientDashboard from "./Client/ClientDashboard.jsx";
 import ProviderDashboard from "./provider/ProviderDashboard.jsx";
 
-const PROVIDER_ROLES = [
-  ROLES?.INDEPENDENT_WORKER || "INDEPENDENT_WORKER",
-  ROLES?.CONTRACTING_COMPANY || "CONTRACTING_COMPANY",
-  ROLES?.TEAM || "TEAM",
-];
-
 export default function DashboardPage() {
   const { user } = useAuth();
-  const isProvider = PROVIDER_ROLES.includes(user?.role);
+  const role = normalizeRole(user);
 
-  return isProvider ? <ProviderDashboard /> : <ClientDashboard />;
+  if (role === ROLES.ADMIN) {
+    return <Navigate to="/admin" replace />;
+  }
+
+  return role === ROLES.PROVIDER ? <ProviderDashboard /> : <ClientDashboard />;
 }

@@ -1,15 +1,18 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+import BrandLogo from "../components/ui/BrandLogo.jsx";
 import FriendlyAlert from "../components/ui/FriendlyAlert.jsx";
 import { buildFriendlyError } from "../utils/friendlyError.js";
-import "./styles/login.css";
 
 export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const redirectTo = location.state?.from?.pathname || "/dashboard";
+
+  const lang = document.documentElement.lang === "en" ? "en" : "ar";
+  const isAr = lang === "ar";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -19,7 +22,6 @@ export default function LoginPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorAlert(null);
-    const lang = document.documentElement.lang || "ar";
 
     try {
       setSubmitting(true);
@@ -33,48 +35,76 @@ export default function LoginPage() {
   };
 
   return (
-    <section className="sh-login sh-card">
-      <div className="sh-login__header">
-        <img src="/shatably-logo.png" alt="Shatably logo" className="sh-brand__logo" />
-        <div>
-          <h1>Sign In to Shatably</h1>
-          <p>Sign in with your email and password to start your session.</p>
+    <div className="min-h-[75vh] flex items-center justify-center py-6">
+      <section className="sh-card w-full max-w-md !p-7 space-y-6">
+        <div className="space-y-3 border-b border-[#E2E0DC] pb-5">
+          <BrandLogo />
+          <div>
+            <h1 className="text-xl font-bold text-[#374151] m-0">
+              {isAr ? "تسجيل الدخول إلى شطبلي" : "Sign In to Shatably"}
+            </h1>
+            <p className="text-xs text-[#6B7280] mt-1 mb-0">
+              {isAr
+                ? "أدخل بريدك الإلكتروني وكلمة المرور للوصول إلى مساحة العمل."
+                : "Enter your email address and password to access your workspace."}
+            </p>
+          </div>
         </div>
-      </div>
 
-      <form className="sh-login__form" onSubmit={handleSubmit}>
-        <label className="sh-login__field">
-          <span>Email Address</span>
-          <input
-            type="email"
-            className="sh-input"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-        </label>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <label className="block space-y-1.5">
+            <span className="text-xs font-semibold text-[#4B5563]">
+              {isAr ? "البريد الإلكتروني" : "Email Address"}
+            </span>
+            <input
+              type="email"
+              className="sh-input"
+              autoComplete="email"
+              placeholder="name@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </label>
 
-        <label className="sh-login__field">
-          <span>Password</span>
-          <input
-            type="password"
-            className="sh-input"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-        </label>
+          <label className="block space-y-1.5">
+            <span className="text-xs font-semibold text-[#4B5563]">
+              {isAr ? "كلمة المرور" : "Password"}
+            </span>
+            <input
+              type="password"
+              className="sh-input"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </label>
 
-        <FriendlyAlert error={errorAlert} onDismiss={() => setErrorAlert(null)} />
+          <FriendlyAlert error={errorAlert} onDismiss={() => setErrorAlert(null)} />
 
-        <button type="submit" className="sh-btn sh-btn--bronze" disabled={submitting}>
-          {submitting ? "Signing in..." : "Sign In"}
-        </button>
-      </form>
+          <button
+            type="submit"
+            className="sh-btn sh-btn--bronze w-full"
+            disabled={submitting}
+          >
+            {submitting
+              ? isAr
+                ? "جاري تسجيل الدخول..."
+                : "Signing in..."
+              : isAr
+              ? "تسجيل الدخول"
+              : "Sign In"}
+          </button>
+        </form>
 
-      <div className="sh-login__footer">
-        Need an account? <Link to="/register">Create account</Link>
-      </div>
-    </section>
+        <div className="pt-3 border-t border-[#E2E0DC] flex items-center justify-between text-xs text-[#4B5563]">
+          <span>{isAr ? "ليس لديك حساب؟" : "Need an account?"}</span>
+          <Link to="/register" className="font-bold text-[#8C6D53] hover:underline">
+            {isAr ? "إنشاء حساب جديد" : "Create Account"}
+          </Link>
+        </div>
+      </section>
+    </div>
   );
 }

@@ -1,193 +1,243 @@
 import { useCallback, useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext.jsx";
 import { contractService } from "../../services/contractService.js";
-import { paymentService } from "../../services/paymentService.js";
-import FriendlyAlert from "../../components/ui/FriendlyAlert.jsx";
+import { ROLES, normalizeRole } from "../../constants/roles.js";
+import { MILESTONE_STATUSES } from "../../constants/statuses.js";
+import { formatCurrency, formatDate } from "../../utils/formatters.js";
 import { buildFriendlyError } from "../../utils/friendlyError.js";
+import Badge from "../../components/ui/Badge.jsx";
+import FriendlyAlert from "../../components/ui/FriendlyAlert.jsx";
 
 export default function MilestonesPage() {
-  const { state } = useLocation();
+  const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const lang = document.documentElement.lang === "en" ? "en" : "ar";
+  const isAr = lang === "ar";
+  const role = normalizeRole(user);
+  const isClient = role === ROLES.CLIENT;
+  const isProvider = role === ROLES.PROVIDER;
+
   const [contracts, setContracts] = useState([]);
-  const [selectedContractId, setSelectedContractId] = useState(state?.contractId || "");
-  const [details, setDetails] = useState(null);
+  const [selectedContractId, setSelectedContractId] = useState(
+    searchParams.get("contractId") || ""
+  );
+  const [activeContract, setActiveContract] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [busyId, setBusyId] = useState("");
+  const [updatingId, setUpdatingId] = useState(null);
   const [errorAlert, setErrorAlert] = useState(null);
 
-  useEffect(() => {
-    let active = true;
-    contractService
-      .list()
-      .then((res) => {
-        if (!active) return;
-        const items = res?.data?.items || [];
-        setContracts(items);
-        if (!selectedContractId && items.length > 0) {
-          setSelectedContractId(items[0].c_id);
-        }
-      })
-      .catch((err) => {
-        if (active) setErrorAlert(err?.friendly || buildFriendlyError(err, document.documentElement.lang || "ar"));
-      });
-    return () => {
-      active = false;
-    };
-  }, [selectedContractId]);
-
-  const loadContractDetails = useCallback(async () => {
-    if (!selectedContractId) {
-      setLoading(false);
-      return;
-    }
-    setErrorAlert(null);
+  const loadContractsList = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await contractService.getById(selectedContractId);
-      setDetails(res?.data || null);
+      const res = await contractService.list({ limit: 50 });
+      const items = res?.data?.items || res?.items || [];
+      setContracts(items);
+      if (items.length > 0 && !selectedContractId) {
+        setSelectedContractId(items[0].contract_id);
+      }
     } catch (err) {
-      setErrorAlert(err?.friendly || buildFriendlyError(err, document.documentElement.lang || "ar"));
+      setErrorAlert(err?.friendly || buildFriendlyError(err, lang));
     } finally {
       setLoading(false);
     }
-  }, [selectedContractId]);
+  }, [selectedContractId, lang]);
+
+  const loadContractDetail = useCallback(async () => {
+    if (!selectedContractId) {
+      setActiveContract(null);
+      return;
+    }
+    try {
+      setLoading(true);
+      setErrorAlert(null);
+      const res = await contractService.getById(selectedContractId);
+      setActiveContract(res?.data?.contract || res?.data || res);
+    } catch (err) {
+      setErrorAlert(err?.friendly || buildFriendlyError(err, lang));
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedContractId, lang]);
 
   useEffect(() => {
-    loadContractDetails();
-  }, [loadContractDetails]);
+    loadContractsList();
+  }, [loadContractsList]);
+
+  useEffect(() => {
+    loadContractDetail();
+  }, [loadContractDetail]);
+
+  const handleSelectContract = (id) => {
+    setSelectedContractId(id);
+    setSearchParams(id ? { contractId: id } : {}, { replace: true });
+  };
 
   const handleTransition = async (milestoneId, nextStatus) => {
-    setErrorAlert(null);
+    if (!selectedContractId) return;
     try {
-      setBusyId(milestoneId);
-      await contractService.updateMilestoneStatus(selectedContractId, milestoneId, nextStatus);
-      await loadContractDetails();
+      setUpdatingId(milestoneId);
+      setErrorAlert(null);
+      await contractService.updateMilestoneStatus(
+        selectedContractId,
+        milestoneId,
+        nextStatus
+      );
+      await loadContractDetail();
     } catch (err) {
-      setErrorAlert(err?.friendly || buildFriendlyError(err, document.documentElement.lang || "ar"));
+      setErrorAlert(err?.friendly || buildFriendlyError(err, lang));
     } finally {
-      setBusyId("");
+      setUpdatingId(null);
     }
   };
 
-  const handleProofUpload = async (paymentId, file) => {
-    if (!file || !paymentId) return;
-    setErrorAlert(null);
-    try {
-      setBusyId(paymentId);
-      await paymentService.uploadProof(paymentId, file);
-      await loadContractDetails();
-    } catch (err) {
-      setErrorAlert(err?.friendly || buildFriendlyError(err, document.documentElement.lang || "ar"));
-    } finally {
-      setBusyId("");
-    }
-  };
-
-  const milestones = details?.milestones || [];
-  const completedCount = milestones.filter((m) => m.status === "COMPLETED").length;
+  const milestones = Array.isArray(activeContract?.milestones)
+    ? activeContract.milestones
+    : [];
 
   return (
-    <div style={{ display: "grid", gap: "18px" }}>
-      <section
-        className="sh-card"
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: "12px",
-        }}
-      >
+    <div className="space-y-6">
+      {/* Header & Contract Selector */}
+      <section className="sh-card flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 style={{ margin: "0 0 4px", fontSize: "20px" }}>Contract Milestones</h1>
-          <div className="tabular-nums" style={{ fontSize: "13.5px", color: "var(--ink-secondary)" }}>
-            Completed: <strong>{completedCount}</strong> / <strong>{milestones.length}</strong>
-            {details?.contract?.status ? ` · Contract: ${details.contract.status}` : ""}
-            {details?.application?.bid ? ` · Bid: ${Number(details.application.bid).toLocaleString()} EGP` : ""}
-          </div>
+          <span className="text-xs font-bold uppercase tracking-wider text-[#8C6D53]">
+            {isAr ? "جدول مراحل التنفيذ والاستلام" : "MILESTONE LIFECYCLE"}
+          </span>
+          <h1 className="text-xl font-bold text-[#374151] mt-1 mb-0">
+            {isAr ? "متابعة واعتماد مراحل العقد" : "Contract Milestones Tracker"}
+          </h1>
         </div>
 
-        <select
-          className="sh-select"
-          style={{ width: "280px" }}
-          value={selectedContractId}
-          onChange={(e) => setSelectedContractId(e.target.value)}
-        >
-          {contracts.length === 0 && <option value="">No contracts available</option>}
-          {contracts.map((c) => (
-            <option key={c.c_id} value={c.c_id}>
-              {c.post?.title || c.c_id} ({c.status})
-            </option>
-          ))}
-        </select>
+        {contracts.length > 0 && (
+          <select
+            className="sh-select max-w-sm"
+            value={selectedContractId}
+            onChange={(e) => handleSelectContract(e.target.value)}
+          >
+            {contracts.map((c) => (
+              <option key={c.contract_id} value={c.contract_id}>
+                {c.jobPost?.title || `Contract #${String(c.contract_id).slice(0, 8)}`}
+              </option>
+            ))}
+          </select>
+        )}
       </section>
 
       <FriendlyAlert error={errorAlert} onDismiss={() => setErrorAlert(null)} />
 
       {loading ? (
-        <div className="sh-card">Loading milestones...</div>
-      ) : milestones.length === 0 ? (
-        <div className="sh-card">No milestones found for this contract.</div>
+        <div className="space-y-3">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="sh-card space-y-2">
+              <div className="sh-skeleton h-5 w-1/3" />
+              <div className="sh-skeleton h-12 w-full" />
+            </div>
+          ))}
+        </div>
+      ) : !activeContract ? (
+        <div className="sh-card text-center py-12 text-sm text-[#6B7280]">
+          {isAr
+            ? "لا توجد عقود نشطة لعرض مراحلها حالياً."
+            : "No contracts available to display milestones."}
+        </div>
       ) : (
-        milestones.map((m) => {
-          const allowed = m.permissions?.allowedStatuses || [];
-          return (
-            <article
-              key={m.m_id}
-              className="sh-card"
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                flexWrap: "wrap",
-                gap: "12px",
-              }}
-            >
-              <div style={{ display: "grid", gap: "4px" }}>
-                <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
-                  <strong>{m.title}</strong>
-                  <span className="sh-tag sh-tag--bronze">{m.status}</span>
-                </div>
-                {m.description && (
-                  <div style={{ fontSize: "13px", color: "var(--ink-secondary)" }}>{m.description}</div>
-                )}
-                <div className="tabular-nums" style={{ fontSize: "13px", color: "var(--ink-secondary)" }}>
-                  Amount: <strong>{Number(m.amount).toLocaleString()} EGP</strong>
-                  {m.due_date ? ` · Due: ${new Date(m.due_date).toLocaleDateString()}` : ""}
-                  {m.payment
-                    ? ` · Payment: ${m.payment.status} (Total due: ${Number(m.payment.total_amount).toLocaleString()} EGP)`
-                    : ""}
-                </div>
-              </div>
+        <div className="space-y-4">
+          {milestones.map((m, idx) => {
+            const mId = m.milestone_id || m.id;
+            const status = m.status;
 
-              <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
-                {allowed.map((nextStatus) => (
-                  <button
-                    key={nextStatus}
-                    type="button"
-                    className={`sh-btn ${nextStatus === "COMPLETED" || nextStatus === "SUBMITTED" ? "sh-btn--bronze" : ""}`}
-                    disabled={busyId === m.m_id}
-                    onClick={() => handleTransition(m.m_id, nextStatus)}
-                  >
-                    Mark {nextStatus}
-                  </button>
-                ))}
+            return (
+              <article
+                key={mId}
+                className="sh-card flex flex-wrap items-center justify-between gap-4"
+              >
+                <div className="space-y-1.5 min-w-0 flex-1">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="w-6 h-6 rounded-md bg-[#374151] text-white text-xs font-bold flex items-center justify-center tabular-nums">
+                      {idx + 1}
+                    </span>
+                    <h2 className="text-base font-bold text-[#374151] m-0">
+                      {m.title}
+                    </h2>
+                    <Badge status={status} lang={lang} />
+                  </div>
 
-                {m.permissions?.canUploadPayment && m.payment?.p_id && (
-                  <label className="sh-btn sh-btn--bronze" style={{ cursor: "pointer" }}>
-                    Upload Proof
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      hidden
-                      disabled={busyId === m.payment.p_id}
-                      onChange={(e) => handleProofUpload(m.payment.p_id, e.target.files?.[0])}
-                    />
-                  </label>
-                )}
-              </div>
-            </article>
-          );
-        })
+                  {m.description && (
+                    <p className="text-xs text-[#4B5563] m-0">{m.description}</p>
+                  )}
+
+                  <p className="text-xs text-[#6B7280] m-0 tabular-nums">
+                    {isAr ? "قيمة المرحلة: " : "Milestone Value: "}
+                    <strong className="text-[#8C6D53]">
+                      {formatCurrency(m.amount, "EGP")}
+                    </strong>
+                    {m.due_date &&
+                      ` · ${isAr ? "موعد التسليم: " : "Due: "}${formatDate(
+                        m.due_date,
+                        isAr ? "ar-EG" : "en-US"
+                      )}`}
+                  </p>
+                </div>
+
+                {/* Role-Specific Lifecycle Controls */}
+                <div className="flex items-center gap-2 shrink-0">
+                  {isProvider &&
+                    (status === MILESTONE_STATUSES.PENDING ||
+                      status === MILESTONE_STATUSES.REJECTED) && (
+                      <button
+                        type="button"
+                        disabled={updatingId === mId}
+                        onClick={() =>
+                          handleTransition(mId, MILESTONE_STATUSES.IN_PROGRESS)
+                        }
+                        className="sh-btn sh-btn--primary !min-h-9 !text-xs"
+                      >
+                        {isAr ? "بدء تنفيذ المرحلة" : "Start Milestone"}
+                      </button>
+                    )}
+
+                  {isProvider && status === MILESTONE_STATUSES.IN_PROGRESS && (
+                    <button
+                      type="button"
+                      disabled={updatingId === mId}
+                      onClick={() =>
+                        handleTransition(mId, MILESTONE_STATUSES.SUBMITTED)
+                      }
+                      className="sh-btn sh-btn--bronze !min-h-9 !text-xs"
+                    >
+                      {isAr ? "تسليم المرحلة لاعتماد العميل" : "Submit for Approval"}
+                    </button>
+                  )}
+
+                  {isClient && status === MILESTONE_STATUSES.SUBMITTED && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={updatingId === mId}
+                        onClick={() =>
+                          handleTransition(mId, MILESTONE_STATUSES.COMPLETED)
+                        }
+                        className="sh-btn sh-btn--bronze !min-h-9 !text-xs"
+                      >
+                        {isAr ? "اعتماد الاستلام" : "Approve & Complete"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={updatingId === mId}
+                        onClick={() =>
+                          handleTransition(mId, MILESTONE_STATUSES.REJECTED)
+                        }
+                        className="sh-btn !min-h-9 !text-xs !text-[#9E4747]"
+                      >
+                        {isAr ? "طلب تعديل" : "Request Revision"}
+                      </button>
+                    </>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
       )}
     </div>
   );

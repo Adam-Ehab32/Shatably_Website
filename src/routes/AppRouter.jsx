@@ -24,15 +24,12 @@ import AdminModerationReportsPage from "../pages/admin/AdminModerationReportsPag
 
 function NotFoundRoute() {
   return (
-    <section
-      className="sh-card"
-      style={{ maxWidth: "520px", margin: "40px auto", textAlign: "center", display: "grid", gap: "12px" }}
-    >
-      <h1 style={{ margin: 0, fontSize: "22px" }}>الصفحة غير موجودة</h1>
-      <p style={{ margin: 0, color: "var(--ink-secondary)", fontSize: "14px" }}>
+    <section className="sh-card max-w-lg mx-auto my-12 text-center space-y-3">
+      <h1 className="text-xl font-bold text-[#374151] m-0">الصفحة غير موجودة</h1>
+      <p className="text-sm text-[#4B5563] m-0">
         الرابط الذي تحاول الوصول إليه غير متاح أو تم نقله. يمكنك العودة إلى الصفحة الرئيسية أو لوحة التحكم.
       </p>
-      <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap" }}>
+      <div className="flex gap-2 justify-center flex-wrap pt-2">
         <Link to="/" className="sh-btn">
           الرئيسية
         </Link>
@@ -47,31 +44,19 @@ function NotFoundRoute() {
 export default function AppRouter() {
   return (
     <Routes>
+      {/* Public & Discovery Routes */}
       <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route path="/jobs" element={<JobsPage />} />
+      <Route path="/providers" element={<ProvidersPage />} />
 
+      {/* Authenticated Workspace Routes */}
       <Route
         path="/dashboard"
         element={
           <ProtectedRoute>
             <DashboardPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/jobs"
-        element={
-          <ProtectedRoute>
-            <JobsPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/providers"
-        element={
-          <ProtectedRoute>
-            <ProvidersPage />
           </ProtectedRoute>
         }
       />
@@ -92,11 +77,20 @@ export default function AppRouter() {
         }
       />
 
+      {/* Provider Routes */}
       <Route
         path="/provider/feed"
         element={
           <ProtectedRoute>
             <JobFeedPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/provider/jobs/:jobId/apply"
+        element={
+          <ProtectedRoute>
+            <ApplyJobPage />
           </ProtectedRoute>
         }
       />
@@ -133,6 +127,7 @@ export default function AppRouter() {
         }
       />
 
+      {/* Execution, Ledger & Communication Routes */}
       <Route
         path="/contracts"
         element={
@@ -182,6 +177,7 @@ export default function AppRouter() {
         }
       />
 
+      {/* Admin Governance Routes */}
       <Route
         path="/admin"
         element={
@@ -206,6 +202,7 @@ export default function AppRouter() {
           </ProtectedRoute>
         }
       />
+
       <Route path="*" element={<NotFoundRoute />} />
     </Routes>
   );
