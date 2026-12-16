@@ -1,5 +1,10 @@
-import { apiRequest } from "./api.js";
+import { apiRequest } from "./apiClient.js";
 
 export const paymentService = {
-  uploadProof: (formData) => apiRequest("/payments/proof", { method: "POST", body: formData }),
+  getWallet() {
+    return apiRequest("/wallet");
+  },
+  transferPayout(payload) {
+    return apiRequest("/wallet/payouts", { method: "POST", body: payload });
+  },
 };

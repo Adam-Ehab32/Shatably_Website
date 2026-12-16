@@ -1,15 +1,24 @@
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api";
-
-export async function apiRequest(endpoint, options = {}) {
-  const response = await fetch(`${BASE_URL}${endpoint}`, {
-    headers: {
-      "Content-Type": "application/json",
-      ...(options.headers || {}),
-    },
-    ...options,
-  });
-  if (!response.ok) {
-    throw new Error(`API error: ${response.statusText}`);
-  }
-  return response.json();
-}
+export const API_CONFIG = {
+  baseUrl: import.meta.env.VITE_API_BASE_URL || "",
+  endpoints: {
+    signupClient: "/api/v1/auth/signup/client",
+    signupProvider: "/api/v1/auth/signup/provider",
+    login: "/api/v1/auth/login",
+    refresh: "/api/v1/auth/refresh",
+    logout: "/api/v1/auth/logout",
+    me: "/api/v1/auth/me",
+    requestPasswordReset: "/api/v1/auth/request-password-reset",
+    resetPassword: "/api/v1/auth/reset-password",
+    changePassword: "/api/v1/auth/change-password",
+    jobs: "/api/v1/posts",
+    proposals: "/api/v1/applications",
+    contracts: "/api/v1/contracts",
+    milestones: "/api/v1/contracts",
+    wallet: "/api/v1/payments",
+    payouts: "/api/v1/payments/payouts",
+    chats: "/api/v1/chats",
+    notifications: "/api/v1/notifications",
+    approvals: "/api/v1/admin/approvals",
+    complaints: "/api/v1/admin/complaints",
+  },
+};

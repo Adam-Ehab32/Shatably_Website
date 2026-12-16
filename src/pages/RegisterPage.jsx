@@ -1,317 +1,312 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext.jsx";
 import "./styles/register.css";
 
-export const EGYPT_GOVERNORATES = [
-  { id: "cairo", name: "Cairo" },
-  { id: "giza", name: "Giza" },
-  { id: "alexandria", name: "Alexandria" },
-  { id: "dakahlia", name: "Dakahlia" },
-  { id: "red_sea", name: "Red Sea" },
-  { id: "beheira", name: "Beheira" },
-  { id: "fayoum", name: "Fayoum" },
-  { id: "gharbiya", name: "Gharbiya" },
-  { id: "ismailia", name: "Ismailia" },
-  { id: "monufya", name: "Monufya" },
-  { id: "minya", name: "Minya" },
-  { id: "qalyubiya", name: "Qalyubiya" },
-  { id: "new_valley", name: "New Valley" },
-  { id: "suez", name: "Suez" },
-  { id: "aswan", name: "Aswan" },
-  { id: "assiut", name: "Assiut" },
-  { id: "beni_suef", name: "Beni Suef" },
-  { id: "port_said", name: "Port Said" },
-  { id: "damietta", name: "Damietta" },
-  { id: "sharkia", name: "Sharkia" },
-  { id: "south_sinai", name: "South Sinai" },
-  { id: "kafr_el_sheikh", name: "Kafr El Sheikh" },
-  { id: "matrouh", name: "Matrouh" },
-  { id: "qena", name: "Qena" },
-  { id: "north_sinai", name: "North Sinai" },
-  { id: "sohag", name: "Sohag" },
-  { id: "luxor", name: "Luxor" },
+const TRADES = [
+  "PLUMBING",
+  "ELECTRICAL",
+  "PAINTING",
+  "CARPENTRY",
+  "TILING",
+  "MARBLE_GRANITE",
+  "PLASTERING",
+  "GYPSUM_BOARD",
+  "ALUMETAL",
+  "HVAC",
+  "FLOORING",
+  "GLASS_MIRRORS",
+  "IRONWORK",
+  "INTERIOR_DESIGN",
+  "LANDSCAPING",
+  "SMART_HOME",
 ];
 
-export const CITIES_BY_GOVERNORATE = {
-  cairo: ["Cairo", "New Cairo", "Nasr City", "Heliopolis", "Maadi", "Helwan", "Shorouk", "Badr City"],
-  giza: ["Giza", "6th of October", "Sheikh Zayed", "Hawamdiyah", "Badrasheen", "Atfih", "Al Ayat", "Kerdasa"],
-  alexandria: ["Alexandria", "Borg El Arab", "New Borg El Arab", "Amreya"],
-  dakahlia: ["Mansoura", "Talkha", "Mit Ghamr", "Dikirnis", "Manzala", "Belqas", "Sinbellawein"],
-  red_sea: ["Hurghada", "Safaga", "Quseir", "Marsa Alam", "Ras Gharib", "Shalateen", "Halaib"],
-  beheira: ["Damanhur", "Kafr El Dawwar", "Rashid", "Edko", "Abu Hummus", "Itay El Barud", "Kom Hamada", "Badr"],
-  fayoum: ["Fayoum", "Sinnuris", "Tamiya", "Ibsheway", "Youssef El Seddik", "Etsa"],
-  gharbiya: ["Tanta", "El Mahalla El Kubra", "Kafr El Zayat", "Zifta", "Samannud", "Basyoun", "Qutur", "Santah"],
-  ismailia: ["Ismailia", "Fayed", "Qantara Sharq", "Qantara Gharb", "Abu Suweir", "Tel El Kebir"],
-  monufya: ["Shibin El Kom", "Menouf", "Sadat City", "Ashmoun", "Quesna", "Berket El Sabaa", "Tala", "El Shohada"],
-  minya: ["Minya", "Mallawi", "Samalut", "Beni Mazar", "Maghagha", "Abu Qurqas", "Matay", "Deir Mawas"],
-  qalyubiya: ["Banha", "Shubra El Kheima", "Qalyub", "El Khanka", "El Qanater El Khayriya", "Kafr Shukr", "Tukh", "El Obour"],
-  new_valley: ["Kharga", "Dakhla", "Farafra", "Baris", "Balat"],
-  suez: ["Suez", "Ain Sokhna"],
-  aswan: ["Aswan", "Kom Ombo", "Edfu", "Daraw", "Nasr El Nuba", "Abu Simbel"],
-  assiut: ["Assiut", "Dairut", "Manfalut", "Abnub", "El Quseyya", "Abu Tig", "Sidfa", "El Badari"],
-  beni_suef: ["Beni Suef", "Nasser", "Beba", "El Wasta", "Ihnasya", "Biba", "Sumusta"],
-  port_said: ["Port Said", "Port Fuad"],
-  damietta: ["Damietta", "New Damietta", "Faraskur", "Zarqa", "Kafr Saad"],
-  sharkia: ["Zagazig", "10th of Ramadan", "Bilbeis", "Minya El Qamh", "Abu Kabir", "Faqus", "Hehia", "Diyarb Negm"],
-  south_sinai: ["El Tor", "Sharm El Sheikh", "Dahab", "Nuweiba", "Saint Catherine", "Taba", "Ras Sudr", "Abu Zenima"],
-  kafr_el_sheikh: ["Kafr El Sheikh", "Desouk", "Baltim", "Qallin", "Sidi Salem", "Biyala", "Fuwwah", "Metoubes"],
-  matrouh: ["Marsa Matrouh", "El Alamein", "New Alamein", "Siwa", "Sidi Barrani", "El Dabaa", "El Hamam", "El Salloum"],
-  qena: ["Qena", "Nag Hammadi", "Qus", "Dishna", "Farshut", "Abu Tesht", "El Waqf", "Naqada"],
-  north_sinai: ["Arish", "Bir Al Abd", "Sheikh Zuweid", "Rafah", "Nakhl", "El Hassana"],
-  sohag: ["Sohag", "Akhmim", "Girga", "Tahta", "Tima", "El Balyana", "Dar El Salam", "Juhayna"],
-  luxor: ["Luxor", "Esna", "Armant", "El Tod", "El Zeiniya"],
-};
-
 export default function RegisterPage() {
+  const { signupClient, signupProvider } = useAuth();
   const navigate = useNavigate();
 
-  const [formData, setFormData] = useState({
-    Fname: "",
-    Lname: "",
+  const [accountKind, setAccountKind] = useState("client");
+  const [providerType, setProviderType] = useState("worker");
+  const [errorMsg, setErrorMsg] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const [form, setForm] = useState({
+    fname: "",
+    lname: "",
     email: "",
+    phone_num: "",
     password: "",
-    phone: "",
-    governorate: "",
-    city: "",
+    city: "Cairo",
+    area: "",
     street: "",
-    userType: "",
+    preferred_lang: "en",
+    description: "",
+    trades: ["ELECTRICAL"],
+    hourly_rate: "150",
+    availability: "",
+    experience: "",
+    name: "",
+    rep_title: "",
+    found_at: "",
   });
 
-  const [errors, setErrors] = useState({});
-
-  const cities = formData.governorate
-    ? CITIES_BY_GOVERNORATE[formData.governorate] || []
-    : [];
-
   const handleChange = (e) => {
-    const { id, value } = e.target;
-
-    setFormData((prev) => ({
-      ...prev,
-      [id]: value,
-      ...(id === "governorate" ? { city: "" } : {}),
-    }));
-
-    setErrors((prev) => ({
-      ...prev,
-      [id]: "",
-      ...(id === "governorate" ? { city: "" } : {}),
-    }));
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
   };
 
-  const validate = () => {
-    const newErrors = {};
-
-    if (!formData.Fname.trim()) {
-      newErrors.Fname = "First name is required.";
-    } else if (formData.Fname.trim().length < 2) {
-      newErrors.Fname = "First name must be at least 2 characters.";
-    }
-
-    if (!formData.Lname.trim()) {
-      newErrors.Lname = "Last name is required.";
-    } else if (formData.Lname.trim().length < 2) {
-      newErrors.Lname = "Last name must be at least 2 characters.";
-    }
-
-    if (!formData.email.trim()) {
-      newErrors.email = "Email is required.";
-    } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
-      newErrors.email = "Enter a valid email address.";
-    }
-
-    if (!formData.password) {
-      newErrors.password = "Password is required.";
-    } else if (formData.password.length < 6) {
-      newErrors.password = "Password must be at least 6 characters.";
-    }
-
-    if (!formData.phone.trim()) {
-      newErrors.phone = "Phone number is required.";
-    } else if (!/^01[0125][0-9]{8}$/.test(formData.phone)) {
-      newErrors.phone = "Enter a valid 11-digit Egyptian mobile number.";
-    }
-
-    if (!formData.governorate) {
-      newErrors.governorate = "Governorate is required.";
-    }
-
-    if (!formData.city) {
-      newErrors.city = "City is required.";
-    }
-
-    if (!formData.userType) {
-      newErrors.userType = "User type is required.";
-    }
-
-    return newErrors;
+  const toggleTrade = (trade) => {
+    setForm((prev) => {
+      const exists = prev.trades.includes(trade);
+      return {
+        ...prev,
+        trades: exists ? prev.trades.filter((t) => t !== trade) : [...prev.trades, trade],
+      };
+    });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setErrorMsg("");
 
-    const validationErrors = validate();
-    if (Object.keys(validationErrors).length > 0) {
-      setErrors(validationErrors);
-      return;
+    const base = {
+      fname: form.fname.trim(),
+      lname: form.lname.trim(),
+      email: form.email.trim(),
+      phone_num: form.phone_num.trim(),
+      password: form.password,
+      city: form.city.trim(),
+      ...(form.area.trim() ? { area: form.area.trim() } : {}),
+      ...(form.street.trim() ? { street: form.street.trim() } : {}),
+      ...(form.preferred_lang ? { preferred_lang: form.preferred_lang } : {}),
+    };
+
+    try {
+      setSubmitting(true);
+      if (accountKind === "client") {
+        await signupClient(base);
+      } else {
+        const providerPayload = {
+          ...base,
+          description: form.description.trim(),
+          trades: form.trades,
+          ...(providerType === "worker"
+            ? {
+                provider_type: "worker",
+                hourly_rate: Number(form.hourly_rate),
+                ...(form.availability.trim() ? { availability: form.availability.trim() } : {}),
+                ...(form.experience.trim() ? { experience: form.experience.trim() } : {}),
+              }
+            : {
+                provider_type: "contracting_company",
+                name: form.name.trim(),
+                ...(form.rep_title.trim() ? { rep_title: form.rep_title.trim() } : {}),
+                ...(form.found_at ? { found_at: form.found_at } : {}),
+              }),
+        };
+        await signupProvider(providerPayload);
+      }
+      navigate("/dashboard", { replace: true });
+    } catch (err) {
+      setErrorMsg(err?.message || "Registration failed");
+    } finally {
+      setSubmitting(false);
     }
-
-    navigate("/dashboard");
-  };
-
-  const loginNavigate = () => {
-    navigate("/login");
   };
 
   return (
-    <form className="RegisterBox" onSubmit={handleSubmit} noValidate>
-      <div className="name">
-        <label className="lblFname" htmlFor="Fname">First Name</label>
-        <input
-          id="Fname"
-          placeholder="Adam"
-          type="text"
-          minLength={2}
-          maxLength={40}
-          value={formData.Fname}
-          onChange={handleChange}
-          required
-        />
-        {errors.Fname && <span className="error">{errors.Fname}</span>}
-
-        <label className="lblLname" htmlFor="Lname">Last Name</label>
-        <input
-          id="Lname"
-          placeholder="Adam"
-          type="text"
-          minLength={2}
-          maxLength={40}
-          value={formData.Lname}
-          onChange={handleChange}
-          required
-        />
-        {errors.Lname && <span className="error">{errors.Lname}</span>}
+    <section className="sh-register sh-card">
+      <div className="sh-register__head">
+        <img src="/shatably-logo.png" alt="Shatably logo" className="sh-brand__logo" />
+        <div>
+          <h1>Create Shatably Account</h1>
+          <p>Register as a client or provider (independent worker or contracting company).</p>
+        </div>
       </div>
 
-      <div className="EmailandPassword">
-        <label className="lblEmail" htmlFor="email">Email</label>
-        <input
-          id="email"
-          placeholder="Ename@example.com"
-          type="email"
-          value={formData.email}
-          onChange={handleChange}
-          required
-        />
-        {errors.email && <span className="error">{errors.email}</span>}
-
-        <label className="lblPassword" htmlFor="password">Password</label>
-        <input
-          id="password"
-          placeholder="password"
-          type="password"
-          value={formData.password}
-          onChange={handleChange}
-          required
-        />
-        {errors.password && <span className="error">{errors.password}</span>}
-      </div>
-
-      <div className="PhoneNumber">
-        <label className="lblPhoneNumber" htmlFor="phone">Phone</label>
-        <input
-          id="phone"
-          placeholder="01xxxxxxxxx"
-          maxLength={11}
-          minLength={11}
-          type="tel"
-          inputMode="numeric"
-          pattern="[0-9]*"
-          value={formData.phone}
-          onChange={handleChange}
-          required
-        />
-        {errors.phone && <span className="error">{errors.phone}</span>}
-      </div>
-
-      <div className="Address">
-        <label className="lblGovernorate" htmlFor="governorate">Governorate</label>
-        <select
-          id="governorate"
-          value={formData.governorate}
-          onChange={handleChange}
-          required
+      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+        <button
+          type="button"
+          className={`sh-btn ${accountKind === "client" ? "sh-btn--bronze" : ""}`}
+          onClick={() => setAccountKind("client")}
         >
-          <option value="" disabled>
-            Select Governorate
-          </option>
-          {EGYPT_GOVERNORATES.map((gov) => (
-            <option key={gov.id} value={gov.id}>
-              {gov.name}
-            </option>
-          ))}
-        </select>
-        {errors.governorate && <span className="error">{errors.governorate}</span>}
-
-        <label className="lblCity" htmlFor="city">City</label>
-        <select
-          id="city"
-          value={formData.city}
-          onChange={handleChange}
-          disabled={!formData.governorate}
-          required
+          Client Account
+        </button>
+        <button
+          type="button"
+          className={`sh-btn ${accountKind === "provider" ? "sh-btn--bronze" : ""}`}
+          onClick={() => setAccountKind("provider")}
         >
-          <option value="" disabled>
-            Select City
-          </option>
-          {cities.map((cityName) => (
-            <option key={cityName} value={cityName}>
-              {cityName}
-            </option>
-          ))}
-          <option value="other">Other</option>
-        </select>
-        {errors.city && <span className="error">{errors.city}</span>}
-
-        <label className="lblStreet" htmlFor="street">Street</label>
-        <input
-          id="street"
-          placeholder="Street"
-          type="text"
-          value={formData.street}
-          onChange={handleChange}
-        />
+          Provider Account
+        </button>
       </div>
 
-      <div className="UserType">
-        <label className="lblUserType" htmlFor="userType">User Type</label>
-        <select
-          id="userType"
-          value={formData.userType}
-          onChange={handleChange}
-          required
-        >
-          <option value="" disabled>
-            Select User Type
-          </option>
-          <option value="admin">Admin</option>
-          <option value="provider">Provider</option>
-          <option value="client">Client</option>
-        </select>
-        {errors.userType && <span className="error">{errors.userType}</span>}
-      </div>
+      <form className="sh-register__grid" onSubmit={handleSubmit}>
+        <label className="sh-register__field">
+          <span>First Name</span>
+          <input className="sh-input" name="fname" maxLength={50} value={form.fname} onChange={handleChange} required />
+        </label>
 
-      <div className="RegisterButton">
-        <button type="submit">Register</button>
-      </div>
+        <label className="sh-register__field">
+          <span>Last Name</span>
+          <input className="sh-input" name="lname" maxLength={50} value={form.lname} onChange={handleChange} required />
+        </label>
 
-      <div className="LoginLink">
-        <p>
-          <span role="button" tabIndex={0} onClick={loginNavigate}>
-            Already have an account?
+        <label className="sh-register__field">
+          <span>Email Address</span>
+          <input type="email" className="sh-input" name="email" value={form.email} onChange={handleChange} required />
+        </label>
+
+        <label className="sh-register__field">
+          <span>Phone Number</span>
+          <input
+            type="tel"
+            className="sh-input tabular-nums"
+            name="phone_num"
+            pattern="^\+?[0-9]{8,15}$"
+            placeholder="01012345678"
+            value={form.phone_num}
+            onChange={handleChange}
+            required
+          />
+        </label>
+
+        <label className="sh-register__field">
+          <span>Password (min 8 chars)</span>
+          <input
+            type="password"
+            className="sh-input"
+            name="password"
+            minLength={8}
+            maxLength={128}
+            value={form.password}
+            onChange={handleChange}
+            required
+          />
+        </label>
+
+        <label className="sh-register__field">
+          <span>City</span>
+          <input className="sh-input" name="city" maxLength={100} value={form.city} onChange={handleChange} required />
+        </label>
+
+        <label className="sh-register__field">
+          <span>Area</span>
+          <input className="sh-input" name="area" maxLength={100} value={form.area} onChange={handleChange} />
+        </label>
+
+        <label className="sh-register__field">
+          <span>Street</span>
+          <input className="sh-input" name="street" maxLength={200} value={form.street} onChange={handleChange} />
+        </label>
+
+        {accountKind === "provider" && (
+          <>
+            <label className="sh-register__field">
+              <span>Provider Type</span>
+              <select className="sh-select" value={providerType} onChange={(e) => setProviderType(e.target.value)}>
+                <option value="worker">Independent Worker (worker)</option>
+                <option value="contracting_company">Contracting Company (contracting_company)</option>
+              </select>
+            </label>
+
+            {providerType === "worker" ? (
+              <>
+                <label className="sh-register__field">
+                  <span>Hourly Rate (EGP)</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    max="99999999.99"
+                    className="sh-input tabular-nums"
+                    name="hourly_rate"
+                    value={form.hourly_rate}
+                    onChange={handleChange}
+                    required
+                  />
+                </label>
+
+                <label className="sh-register__field">
+                  <span>Availability</span>
+                  <input className="sh-input" name="availability" maxLength={200} placeholder="Weekdays 9am-5pm" value={form.availability} onChange={handleChange} />
+                </label>
+
+                <label className="sh-register__field">
+                  <span>Experience</span>
+                  <input className="sh-input" name="experience" maxLength={2000} placeholder="10 years in residential wiring" value={form.experience} onChange={handleChange} />
+                </label>
+              </>
+            ) : (
+              <>
+                <label className="sh-register__field">
+                  <span>Company Name</span>
+                  <input className="sh-input" name="name" maxLength={150} value={form.name} onChange={handleChange} required />
+                </label>
+
+                <label className="sh-register__field">
+                  <span>Representative Title</span>
+                  <input className="sh-input" name="rep_title" maxLength={100} value={form.rep_title} onChange={handleChange} />
+                </label>
+
+                <label className="sh-register__field">
+                  <span>Foundation Date</span>
+                  <input type="date" className="sh-input" name="found_at" value={form.found_at} onChange={handleChange} />
+                </label>
+              </>
+            )}
+
+            <label className="sh-register__field" style={{ gridColumn: "1 / -1" }}>
+              <span>Description</span>
+              <textarea
+                rows={3}
+                maxLength={2000}
+                className="sh-textarea"
+                name="description"
+                value={form.description}
+                onChange={handleChange}
+                required
+              />
+            </label>
+
+            <div className="sh-register__field" style={{ gridColumn: "1 / -1" }}>
+              <span>Trades (select at least one)</span>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+                {TRADES.map((t) => {
+                  const active = form.trades.includes(t);
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      className={`sh-btn ${active ? "sh-btn--bronze" : ""}`}
+                      style={{ minHeight: "34px", padding: "0 10px", fontSize: "12px" }}
+                      onClick={() => toggleTrade(t)}
+                    >
+                      {t}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </>
+        )}
+
+        {errorMsg && (
+          <div style={{ gridColumn: "1 / -1", fontSize: "13px", color: "#b91c1c", fontWeight: 600 }}>
+            {errorMsg}
+          </div>
+        )}
+
+        <div className="sh-register__actions">
+          <button type="submit" className="sh-btn sh-btn--bronze" disabled={submitting}>
+            {submitting ? "Creating account..." : "Create Account"}
+          </button>
+          <span className="sh-register__note">
+            Already registered? <Link to="/login">Sign in</Link>
           </span>
-        </p>
-      </div>
-    </form>
+        </div>
+      </form>
+    </section>
   );
 }

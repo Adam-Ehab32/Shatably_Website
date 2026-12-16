@@ -1,18 +1,17 @@
-import { apiRequest } from "./api.js";
-import { JOBS_PAGE_SIZE } from "../constants/jobs.js";
+import { apiRequest } from "./apiClient.js";
 
 export const jobService = {
-  
-  
-  getJobs: (filters = {}) => {
-    const params = { page: 1, pageSize: JOBS_PAGE_SIZE, ...filters };
-    const query = new URLSearchParams();
-    Object.entries(params).forEach(([key, value]) => {
-      if (value !== "" && value !== null && value !== undefined) query.set(key, value);
-    });
-    return apiRequest(`/jobs?${query.toString()}`);
+  list(params = {}) {
+    const query = new URLSearchParams(params).toString();
+    return apiRequest(`/jobs${query ? `?${query}` : ""}`);
   },
-
-  createJob: (jobData) =>
-    apiRequest("/jobs", { method: "POST", body: JSON.stringify(jobData) }),
+  create(payload) {
+    return apiRequest("/jobs", { method: "POST", body: payload });
+  },
+  inviteProvider(jobId, providerId) {
+    return apiRequest(`/jobs/${jobId}/invitations`, {
+      method: "POST",
+      body: { providerId },
+    });
+  },
 };

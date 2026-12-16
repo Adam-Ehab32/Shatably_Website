@@ -1,9 +1,4 @@
-export function formatCurrency(amount, currency = "EGP") {
-  return `${amount} ${currency}`;
-}
-
-export function calculatePlatformFee(amount, feePercent = 10) {
-  const platformFee = (amount * feePercent) / 100;
-  const providerFee = amount - platformFee;
-  return { platformFee, providerFee };
+export function getInitials(firstName = "", lastName = "", fallback = "SH") {
+  const initials = `${firstName?.[0] || ""}${lastName?.[0] || ""}`.trim().toUpperCase();
+  return initials || fallback;
 }

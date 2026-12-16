@@ -1,61 +1,101 @@
-import { createContext, useContext, useState, useEffect } from "react";
-import { ROLES } from "../constants/roles.js";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { authService } from "../services/authService.js";
+import { refreshSession } from "../services/apiClient.js";
 
 const AuthContext = createContext(null);
-const STORAGE_KEY = "shatably_user";
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // 1. Hydrate user session from localStorage on initial render
-  useEffect(() => {
+  const hydrateSession = useCallback(async () => {
+    setLoading(true);
     try {
-      const storedUser = localStorage.getItem(STORAGE_KEY);
-      if (storedUser) {
-        setUser(JSON.parse(storedUser));
+      const res = await authService.me();
+      setUser(res?.data?.user ?? res?.user ?? null);
+    } catch (err) {
+      if (err?.status === 401) {
+        try {
+          await refreshSession();
+          const retryRes = await authService.me();
+          setUser(retryRes?.data?.user ?? retryRes?.user ?? null);
+          return;
+        } catch {
+          setUser(null);
+          return;
+        }
       }
-    } catch (error) {
-      console.error("Failed to parse stored user from localStorage:", error);
-      localStorage.removeItem(STORAGE_KEY);
+      setUser(null);
     } finally {
-      // Signal that session check is complete
       setLoading(false);
     }
   }, []);
 
-  // 2. Login handler
-  const login = (userData) => {
-    setUser(userData);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(userData));
+  useEffect(() => {
+    hydrateSession();
+  }, [hydrateSession]);
+
+  useEffect(() => {
+    const onExpired = () => {
+      setUser(null);
+      setLoading(false);
+    };
+    window.addEventListener("shatably:session-expired", onExpired);
+    return () => window.removeEventListener("shatably:session-expired", onExpired);
+  }, []);
+
+  const login = async (credentials) => {
+    await authService.login(credentials);
+    const meRes = await authService.me();
+    const resolvedUser = meRes?.data?.user ?? null;
+    setUser(resolvedUser);
+    return resolvedUser;
   };
 
-  // 3. Logout handler
-  const logout = () => {
-    setUser(null);
-    localStorage.removeItem(STORAGE_KEY);
+  const signupClient = async (payload) => {
+    const res = await authService.signupClient(payload);
+    const resolvedUser = res?.data?.user ?? null;
+    setUser(resolvedUser);
+    return resolvedUser;
   };
 
-  // 4. Helper to update user profile fields in context + localStorage
-  const updateUser = (updatedFields) => {
-    setUser((prevUser) => {
-      const newUser = { ...prevUser, ...updatedFields };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(newUser));
-      return newUser;
-    });
+  const signupProvider = async (payload) => {
+    const res = await authService.signupProvider(payload);
+    const resolvedUser = res?.data?.user ?? null;
+    setUser(resolvedUser);
+    return resolvedUser;
+  };
+
+  const updateUser = (patch) => {
+    setUser((prev) => (prev ? { ...prev, ...patch } : patch));
+  };
+
+  const logout = async () => {
+    try {
+      await authService.logout();
+    } finally {
+      setUser(null);
+    }
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, updateUser }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        login,
+        signupClient,
+        signupProvider,
+        updateUser,
+        logout,
+        refreshMe: hydrateSession,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
 }
 
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error("useAuth must be used within an AuthProvider");
-  }
-  return context;
-};
+export function useAuth() {
+  return useContext(AuthContext);
+}
