@@ -4,6 +4,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import BrandLogo from "../components/ui/BrandLogo.jsx";
 import FriendlyAlert from "../components/ui/FriendlyAlert.jsx";
 import { buildFriendlyError } from "../utils/friendlyError.js";
+import { useLanguage } from "../context/LanguageContext.jsx";
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -11,7 +12,7 @@ export default function LoginPage() {
   const location = useLocation();
   const redirectTo = location.state?.from?.pathname || "/dashboard";
 
-  const lang = document.documentElement.lang === "en" ? "en" : "ar";
+  const { lang } = useLanguage();
   const isAr = lang === "ar";
 
   const [email, setEmail] = useState("");

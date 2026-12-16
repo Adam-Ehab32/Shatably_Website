@@ -5,6 +5,7 @@ import BrandLogo from "../components/ui/BrandLogo.jsx";
 import FriendlyAlert from "../components/ui/FriendlyAlert.jsx";
 import { buildFriendlyError } from "../utils/friendlyError.js";
 import { TRADES } from "../constants/trades.js";
+import { useLanguage } from "../context/LanguageContext.jsx";
 
 export const EGYPT_GOVERNORATES = [
   "Cairo",
@@ -40,7 +41,7 @@ export default function RegisterPage() {
   const { signupClient, signupProvider } = useAuth();
   const navigate = useNavigate();
 
-  const lang = document.documentElement.lang === "en" ? "en" : "ar";
+  const { lang } = useLanguage();
   const isAr = lang === "ar";
 
   const [accountKind, setAccountKind] = useState("client");

@@ -6,6 +6,8 @@ import { getTradeLabel } from "../../constants/trades.js";
 import { formatCurrency } from "../../utils/formatters.js";
 import { buildFriendlyError } from "../../utils/friendlyError.js";
 import FriendlyAlert from "../../components/ui/FriendlyAlert.jsx";
+import { useLanguage } from "../../context/LanguageContext.jsx";
+
 
 function todayIso() {
   const d = new Date();
@@ -16,7 +18,7 @@ function todayIso() {
 export default function ApplyJobPage() {
   const { jobId } = useParams();
   const navigate = useNavigate();
-  const lang = document.documentElement.lang === "en" ? "en" : "ar";
+  const { lang } = useLanguage();
   const isAr = lang === "ar";
 
   const [post, setPost] = useState(null);

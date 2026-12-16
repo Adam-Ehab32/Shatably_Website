@@ -18,10 +18,12 @@ import { formatCurrency } from "../../utils/formatters.js";
 import { buildFriendlyError } from "../../utils/friendlyError.js";
 import Badge from "../../components/ui/Badge.jsx";
 import FriendlyAlert from "../../components/ui/FriendlyAlert.jsx";
+import { useLanguage } from "../../context/LanguageContext.jsx";
+
 
 export default function ProviderDashboard() {
   const { user, refreshMe } = useAuth();
-  const lang = document.documentElement.lang === "en" ? "en" : "ar";
+  const { lang } = useLanguage();
   const isAr = lang === "ar";
 
   const provider = user?.provider || {};

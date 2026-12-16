@@ -6,9 +6,10 @@ import { NOTIFICATION_STATUSES } from "../../constants/statuses.js";
 import { formatDate } from "../../utils/formatters.js";
 import { buildFriendlyError } from "../../utils/friendlyError.js";
 import FriendlyAlert from "../../components/ui/FriendlyAlert.jsx";
+import { useLanguage } from "../../context/LanguageContext.jsx";
 
 export default function ActivityPage() {
-  const lang = document.documentElement.lang === "en" ? "en" : "ar";
+  const { lang } = useLanguage();
   const isAr = lang === "ar";
 
   const [tab, setTab] = useState("notifications");

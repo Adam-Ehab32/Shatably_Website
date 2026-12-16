@@ -10,6 +10,7 @@ import { TRADES } from "../constants/trades.js";
 import Badge from "../components/ui/Badge.jsx";
 import FriendlyAlert from "../components/ui/FriendlyAlert.jsx";
 import { buildFriendlyError } from "../utils/friendlyError.js";
+import { useLanguage } from "../context/LanguageContext.jsx";
 
 function buildInitialForm(user) {
   const provider = user?.provider || {};
@@ -38,7 +39,7 @@ function buildInitialForm(user) {
 
 export default function SettingsPage() {
   const { user, refreshMe } = useAuth();
-  const lang = document.documentElement.lang === "en" ? "en" : "ar";
+  const { lang } = useLanguage();
 
   const role = normalizeRole(user);
   const isProvider = role === ROLES.PROVIDER;

@@ -2,10 +2,11 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import BrandLogo from "../components/ui/BrandLogo.jsx";
 import { TRADES } from "../constants/trades.js";
+import { useLanguage } from "../context/LanguageContext.jsx";
 
 export default function LandingPage() {
   const { user } = useAuth();
-  const lang = document.documentElement.lang === "en" ? "en" : "ar";
+  const { lang } = useLanguage();
   const isAr = lang === "ar";
 
   return (

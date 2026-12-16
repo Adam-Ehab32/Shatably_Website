@@ -4,10 +4,11 @@ import { adminService } from "../../services/adminService.js";
 import { isSuperAdmin } from "../../constants/roles.js";
 import { formatDate } from "../../utils/formatters.js";
 import Badge from "../../components/ui/Badge.jsx";
+import { useLanguage } from "../../context/LanguageContext.jsx";
 
 export default function AdminModerationReportsPage() {
   const { user } = useAuth();
-  const lang = document.documentElement.lang === "en" ? "en" : "ar";
+  const { lang } = useLanguage();
   const isAr = lang === "ar";
   const superAdmin = isSuperAdmin(user);
 
