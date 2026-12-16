@@ -20,7 +20,7 @@ export default function Navbar({
 
       {showLinks && (
         <nav className="sh-nav-links" aria-label="Primary navigation">
-          {navItems.slice(0, 6).map((item) => (
+          {navItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}

@@ -1,4 +1,4 @@
-import { Route, Routes } from "react-router-dom";
+import { Link, Route, Routes } from "react-router-dom";
 import ProtectedRoute from "./ProtectedRoute.jsx";
 import LandingPage from "../pages/LandingPage.jsx";
 import LoginPage from "../pages/LoginPage.jsx";
@@ -12,13 +12,37 @@ import ApplyJobPage from "../pages/provider/ApplyJobPage.jsx";
 import ProviderInvitationsPage from "../pages/provider/ProviderInvitationsPage.jsx";
 import PortfolioVerificationPage from "../pages/provider/PortfolioVerificationPage.jsx";
 import TeamManagementPage from "../pages/provider/TeamManagementPage.jsx";
+import ProposalsPage from "../pages/workspace/ProposalsPage.jsx";
 import ContractsPage from "../pages/workspace/ContractsPage.jsx";
 import MilestonesPage from "../pages/workspace/MilestonesPage.jsx";
 import PaymentsPage from "../pages/workspace/PaymentsPage.jsx";
 import MessagesPage from "../pages/workspace/MessagesPage.jsx";
-import NotificationsPage from "../pages/workspace/NotificationsPage.jsx";
+import ActivityPage from "../pages/workspace/ActivityPage.jsx";
+import AdminOverviewPage from "../pages/admin/AdminOverviewPage.jsx";
 import AdminApprovalsPage from "../pages/admin/AdminApprovalsPage.jsx";
 import AdminModerationReportsPage from "../pages/admin/AdminModerationReportsPage.jsx";
+
+function NotFoundRoute() {
+  return (
+    <section
+      className="sh-card"
+      style={{ maxWidth: "520px", margin: "40px auto", textAlign: "center", display: "grid", gap: "12px" }}
+    >
+      <h1 style={{ margin: 0, fontSize: "22px" }}>الصفحة غير موجودة</h1>
+      <p style={{ margin: 0, color: "var(--ink-secondary)", fontSize: "14px" }}>
+        الرابط الذي تحاول الوصول إليه غير متاح أو تم نقله. يمكنك العودة إلى الصفحة الرئيسية أو لوحة التحكم.
+      </p>
+      <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap" }}>
+        <Link to="/" className="sh-btn">
+          الرئيسية
+        </Link>
+        <Link to="/dashboard" className="sh-btn sh-btn--bronze">
+          لوحة التحكم
+        </Link>
+      </div>
+    </section>
+  );
+}
 
 export default function AppRouter() {
   return (
@@ -48,6 +72,14 @@ export default function AppRouter() {
         element={
           <ProtectedRoute>
             <ProvidersPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/proposals"
+        element={
+          <ProtectedRoute>
+            <ProposalsPage />
           </ProtectedRoute>
         }
       />
@@ -134,14 +166,30 @@ export default function AppRouter() {
         }
       />
       <Route
+        path="/activity"
+        element={
+          <ProtectedRoute>
+            <ActivityPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/notifications"
         element={
           <ProtectedRoute>
-            <NotificationsPage />
+            <ActivityPage />
           </ProtectedRoute>
         }
       />
 
+      <Route
+        path="/admin"
+        element={
+          <ProtectedRoute>
+            <AdminOverviewPage />
+          </ProtectedRoute>
+        }
+      />
       <Route
         path="/admin/approvals"
         element={
@@ -158,6 +206,7 @@ export default function AppRouter() {
           </ProtectedRoute>
         }
       />
+      <Route path="*" element={<NotFoundRoute />} />
     </Routes>
   );
 }

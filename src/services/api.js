@@ -1,5 +1,9 @@
+const envBaseUrl = (import.meta.env.VITE_API_BASE_URL || "http://localhost:3000")
+  .trim()
+  .replace(/\/+$/, "");
+
 export const API_CONFIG = {
-  baseUrl: import.meta.env.VITE_API_BASE_URL || "",
+  baseUrl: envBaseUrl,
   endpoints: {
     signupClient: "/api/v1/auth/signup/client",
     signupProvider: "/api/v1/auth/signup/provider",
@@ -10,15 +14,21 @@ export const API_CONFIG = {
     requestPasswordReset: "/api/v1/auth/request-password-reset",
     resetPassword: "/api/v1/auth/reset-password",
     changePassword: "/api/v1/auth/change-password",
+    usersMe: "/api/v1/users/me",
+    users: "/api/v1/users",
+    providers: "/api/v1/providers",
     jobs: "/api/v1/posts",
     proposals: "/api/v1/applications",
+    invitations: "/api/v1/invitations",
     contracts: "/api/v1/contracts",
     milestones: "/api/v1/contracts",
+    payments: "/api/v1/payments",
     wallet: "/api/v1/payments",
-    payouts: "/api/v1/payments/payouts",
     chats: "/api/v1/chats",
     notifications: "/api/v1/notifications",
-    approvals: "/api/v1/admin/approvals",
-    complaints: "/api/v1/admin/complaints",
+    reviews: "/api/v1/reviews",
+    adminAdmins: "/api/v1/admin/admins",
+    adminStats: "/api/v1/admin/stats",
+    adminReports: "/api/v1/admin/reports",
   },
 };

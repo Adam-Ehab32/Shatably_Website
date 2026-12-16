@@ -1,85 +1,181 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { paymentService } from "../../services/paymentService.js";
+import FriendlyAlert from "../../components/ui/FriendlyAlert.jsx";
+import { buildFriendlyError } from "../../utils/friendlyError.js";
 
 export default function PaymentsPage() {
-  const [balance, setBalance] = useState(32500);
-  const [payoutWallet, setPayoutWallet] = useState("01098765432");
-  const [withdrawAmount, setWithdrawAmount] = useState("");
-  const [ledger, setLedger] = useState([
-    { id: "tx-1", label: "Milestone #1 — Gypsum & Lighting", amount: 18500, type: "CREDIT" },
-    { id: "tx-2", label: "Milestone #2 — Plumbing Rough-In", amount: 14000, type: "CREDIT" },
-  ]);
+  const [payments, setPayments] = useState([]);
+  const [statusFilter, setStatusFilter] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState("");
+  const [errorAlert, setErrorAlert] = useState(null);
 
-  const handleTransfer = (e) => {
-    e.preventDefault();
-    const amt = Number(withdrawAmount);
-    if (!amt || amt <= 0 || amt > balance) return;
-    setBalance((b) => b - amt);
-    setLedger((prev) => [
-      { id: `tx-${Date.now()}`, label: `Payout to Wallet (${payoutWallet})`, amount: -amt, type: "DEBIT" },
-      ...prev,
-    ]);
-    setWithdrawAmount("");
+  const loadPayments = useCallback(async () => {
+    setErrorAlert(null);
+    try {
+      setLoading(true);
+      const res = await paymentService.list({
+        status: statusFilter || undefined,
+      });
+      setPayments(res?.data?.items || []);
+    } catch (err) {
+      setErrorAlert(err?.friendly || buildFriendlyError(err, document.documentElement.lang || "ar"));
+    } finally {
+      setLoading(false);
+    }
+  }, [statusFilter]);
+
+  useEffect(() => {
+    loadPayments();
+  }, [loadPayments]);
+
+  const handleUploadProof = async (paymentId, file) => {
+    if (!file) return;
+    setErrorAlert(null);
+    try {
+      setBusyId(paymentId);
+      await paymentService.uploadProof(paymentId, file);
+      await loadPayments();
+    } catch (err) {
+      setErrorAlert(err?.friendly || buildFriendlyError(err, document.documentElement.lang || "ar"));
+    } finally {
+      setBusyId("");
+    }
+  };
+
+  const handleAdminStatus = async (paymentId, nextStatus) => {
+    let reason;
+    if (nextStatus === "REJECTED") {
+      reason = window.prompt("Enter rejection reason:");
+      if (!reason || !reason.trim()) return;
+    }
+
+    setErrorAlert(null);
+    try {
+      setBusyId(paymentId);
+      await paymentService.updateStatus(paymentId, {
+        status: nextStatus,
+        ...(reason ? { reason: reason.trim() } : {}),
+      });
+      await loadPayments();
+    } catch (err) {
+      setErrorAlert(err?.friendly || buildFriendlyError(err, document.documentElement.lang || "ar"));
+    } finally {
+      setBusyId("");
+    }
   };
 
   return (
-    <div style={{ display: "grid", gap: "20px" }}>
-      <section className="sh-card" style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "16px" }}>
+    <section className="sh-card" style={{ display: "grid", gap: "16px" }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: "12px",
+        }}
+      >
         <div>
-          <span style={{ fontSize: "13px", color: "var(--ink-secondary)" }}>Available Wallet Balance</span>
-          <div className="tabular-nums" style={{ fontSize: "28px", fontWeight: 700, marginTop: "4px" }}>
-            {balance.toLocaleString()} EGP
-          </div>
+          <h1 style={{ margin: "0 0 4px", fontSize: "20px" }}>Milestone Payments &amp; Proof Verification</h1>
+          <p style={{ margin: 0, fontSize: "13.5px", color: "var(--ink-secondary)" }}>
+            Payments are created automatically when a milestone moves to COMPLETED.
+          </p>
         </div>
-        <form onSubmit={handleTransfer} style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
-          <input
-            className="sh-input"
-            style={{ width: "170px" }}
-            value={payoutWallet}
-            onChange={(e) => setPayoutWallet(e.target.value)}
-            placeholder="Payout wallet number"
-          />
-          <input
-            className="sh-input tabular-nums"
-            style={{ width: "140px" }}
-            type="number"
-            min="1"
-            max={balance}
-            value={withdrawAmount}
-            onChange={(e) => setWithdrawAmount(e.target.value)}
-            placeholder="Amount (EGP)"
-          />
-          <button type="submit" className="sh-btn sh-btn--bronze">
-            Transfer Payout
-          </button>
-        </form>
-      </section>
 
-      <section className="sh-card">
-        <h2 style={{ margin: "0 0 12px", fontSize: "18px" }}>Balance &amp; Transfer Log</h2>
-        <div style={{ display: "grid", gap: "8px" }}>
-          {ledger.map((row) => (
+        <select
+          className="sh-select"
+          style={{ width: "220px" }}
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+        >
+          <option value="">All Payment Statuses</option>
+          <option value="UNPAID">UNPAID</option>
+          <option value="PENDING_VERIFICATION">PENDING_VERIFICATION</option>
+          <option value="COMPLETED">COMPLETED</option>
+          <option value="REJECTED">REJECTED</option>
+        </select>
+      </div>
+
+      <FriendlyAlert error={errorAlert} onDismiss={() => setErrorAlert(null)} />
+
+      {loading ? (
+        <div style={{ fontSize: "14px", color: "var(--ink-secondary)" }}>Loading payments...</div>
+      ) : payments.length === 0 ? (
+        <div style={{ fontSize: "14px", color: "var(--ink-secondary)" }}>No payments found.</div>
+      ) : (
+        payments.map((p) => {
+          const allowed = p.permissions?.allowedStatuses || [];
+          return (
             <div
-              key={row.id}
+              key={p.p_id}
               style={{
                 display: "flex",
                 justifyContent: "space-between",
-                padding: "10px 12px",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: "12px",
+                padding: "14px",
                 border: "1px solid var(--border-stone)",
-                borderRadius: "8px",
+                borderRadius: "10px",
                 background: "var(--bg-canvas)",
               }}
             >
-              <span>{row.label}</span>
-              <strong
-                className="tabular-nums"
-                style={{ color: row.amount >= 0 ? "var(--accent-bronze-hover)" : "var(--ink-primary)" }}
-              >
-                {row.amount >= 0 ? `+${row.amount.toLocaleString()}` : row.amount.toLocaleString()} EGP
-              </strong>
+              <div style={{ display: "grid", gap: "4px" }}>
+                <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+                  <strong>
+                    {p.post?.title || "Project"} — {p.milestone?.title || "Milestone"}
+                  </strong>
+                  <span className="sh-tag sh-tag--bronze">{p.status}</span>
+                </div>
+                <div className="tabular-nums" style={{ fontSize: "13px", color: "var(--ink-secondary)" }}>
+                  Milestone: <strong>{Number(p.milestone?.amount || 0).toLocaleString()} EGP</strong> · Fee ({p.fee_percent}%):{" "}
+                  <strong>{Number(p.fee_amount || 0).toLocaleString()} EGP</strong> · Total Due:{" "}
+                  <strong>{Number(p.total_amount || 0).toLocaleString()} EGP</strong>
+                </div>
+              </div>
+
+              <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+                {p.permissions?.canUploadProof && (
+                  <label className="sh-btn sh-btn--bronze" style={{ cursor: "pointer" }}>
+                    {busyId === p.p_id ? "Uploading..." : "Upload Proof"}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      hidden
+                      disabled={busyId === p.p_id}
+                      onChange={(e) => handleUploadProof(p.p_id, e.target.files?.[0])}
+                    />
+                  </label>
+                )}
+
+                {p.permissions?.canViewProof && (
+                  <a
+                    href={paymentService.getProofUrl(p.p_id)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="sh-btn"
+                  >
+                    View Proof
+                  </a>
+                )}
+
+                {allowed.map((nextStatus) => (
+                  <button
+                    key={nextStatus}
+                    type="button"
+                    className={`sh-btn ${nextStatus === "COMPLETED" ? "sh-btn--bronze" : ""}`}
+                    disabled={busyId === p.p_id}
+                    onClick={() => handleAdminStatus(p.p_id, nextStatus)}
+                  >
+                    {nextStatus === "COMPLETED" ? "Approve" : "Reject"}
+                  </button>
+                ))}
+              </div>
             </div>
-          ))}
-        </div>
-      </section>
-    </div>
+          );
+        })
+      )}
+    </section>
   );
 }

@@ -1,7 +1,39 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+import FriendlyAlert from "../components/ui/FriendlyAlert.jsx";
+import { buildFriendlyError } from "../utils/friendlyError.js";
 import "./styles/register.css";
+
+export const EGYPT_GOVERNORATES = [
+  "Cairo",
+  "Giza",
+  "Alexandria",
+  "Qalyubia",
+  "Sharqia",
+  "Dakahlia",
+  "Gharbia",
+  "Monufia",
+  "Beheira",
+  "Kafr El Sheikh",
+  "Damietta",
+  "Port Said",
+  "Ismailia",
+  "Suez",
+  "Faiyum",
+  "Beni Suef",
+  "Minya",
+  "Asyut",
+  "Sohag",
+  "Qena",
+  "Luxor",
+  "Aswan",
+  "Red Sea",
+  "South Sinai",
+  "North Sinai",
+  "Matrouh",
+  "New Valley",
+];
 
 const TRADES = [
   "PLUMBING",
@@ -28,7 +60,7 @@ export default function RegisterPage() {
 
   const [accountKind, setAccountKind] = useState("client");
   const [providerType, setProviderType] = useState("worker");
-  const [errorMsg, setErrorMsg] = useState("");
+  const [errorAlert, setErrorAlert] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
   const [form, setForm] = useState({
@@ -40,7 +72,7 @@ export default function RegisterPage() {
     city: "Cairo",
     area: "",
     street: "",
-    preferred_lang: "en",
+    preferred_lang: "ar",
     description: "",
     trades: ["ELECTRICAL"],
     hourly_rate: "150",
@@ -59,6 +91,7 @@ export default function RegisterPage() {
   const toggleTrade = (trade) => {
     setForm((prev) => {
       const exists = prev.trades.includes(trade);
+      if (exists && prev.trades.length === 1) return prev;
       return {
         ...prev,
         trades: exists ? prev.trades.filter((t) => t !== trade) : [...prev.trades, trade],
@@ -68,7 +101,50 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setErrorMsg("");
+    setErrorAlert(null);
+    const lang = form.preferred_lang || "ar";
+    const isAr = lang === "ar";
+
+    if (accountKind === "provider") {
+      if (!form.description.trim()) {
+        setErrorAlert({
+          title: isAr ? "بيانات ناقصة" : "Missing Details",
+          cause: isAr
+            ? "لم تقم بكتابة نبذة أو وصف للخدمات التي تقدمها."
+            : "You have not entered a description of your services.",
+          solution: isAr
+            ? "اكتب وصفاً مختصراً لخبراتك وأعمالك في خانة الوصف ثم أعد الإرسال."
+            : "Write a short description of your services and experience, then submit again.",
+        });
+        return;
+      }
+
+      if (!form.trades.length) {
+        setErrorAlert({
+          title: isAr ? "اختر تخصصاً واحداً على الأقل" : "Select a Trade",
+          cause: isAr
+            ? "حساب مقدم الخدمة يتطلب اختيار تخصص واحد على الأقل."
+            : "A provider account requires selecting at least one trade.",
+          solution: isAr
+            ? "اضغط على تخصص واحد أو أكثر من قائمة التخصصات بالأسفل ثم أعد المحاولة."
+            : "Select one or more trades from the list below, then try again.",
+        });
+        return;
+      }
+
+      if (providerType === "contracting_company" && !form.name.trim()) {
+        setErrorAlert({
+          title: isAr ? "اسم الشركة مطلوب" : "Company Name Required",
+          cause: isAr
+            ? "لم يتم إدخال اسم شركة المقاولات أو التشطيبات."
+            : "The contracting company name was not provided.",
+          solution: isAr
+            ? "أدخل الاسم الرسمي للشركة في خانة اسم الشركة ثم أعد المحاولة."
+            : "Enter the company name in the Company Name field, then try again.",
+        });
+        return;
+      }
+    }
 
     const base = {
       fname: form.fname.trim(),
@@ -109,7 +185,7 @@ export default function RegisterPage() {
       }
       navigate("/dashboard", { replace: true });
     } catch (err) {
-      setErrorMsg(err?.message || "Registration failed");
+      setErrorAlert(err?.friendly || buildFriendlyError(err, lang));
     } finally {
       setSubmitting(false);
     }
@@ -201,13 +277,21 @@ export default function RegisterPage() {
           <input className="sh-input" name="street" maxLength={200} value={form.street} onChange={handleChange} />
         </label>
 
+        <label className="sh-register__field">
+          <span>Preferred Language</span>
+          <select className="sh-select" name="preferred_lang" value={form.preferred_lang} onChange={handleChange}>
+            <option value="ar">العربية</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+
         {accountKind === "provider" && (
           <>
             <label className="sh-register__field">
               <span>Provider Type</span>
               <select className="sh-select" value={providerType} onChange={(e) => setProviderType(e.target.value)}>
-                <option value="worker">Independent Worker (worker)</option>
-                <option value="contracting_company">Contracting Company (contracting_company)</option>
+                <option value="worker">Independent Worker</option>
+                <option value="contracting_company">Contracting Company</option>
               </select>
             </label>
 
@@ -292,11 +376,11 @@ export default function RegisterPage() {
           </>
         )}
 
-        {errorMsg && (
-          <div style={{ gridColumn: "1 / -1", fontSize: "13px", color: "#b91c1c", fontWeight: 600 }}>
-            {errorMsg}
-          </div>
-        )}
+        <FriendlyAlert
+          error={errorAlert}
+          onDismiss={() => setErrorAlert(null)}
+          style={{ gridColumn: "1 / -1" }}
+        />
 
         <div className="sh-register__actions">
           <button type="submit" className="sh-btn sh-btn--bronze" disabled={submitting}>

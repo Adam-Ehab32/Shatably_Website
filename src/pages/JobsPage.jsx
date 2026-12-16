@@ -1,178 +1,309 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { jobService } from "../services/jobService.js";
 import { TRADES } from "../constants/trades.js";
+import FriendlyAlert from "../components/ui/FriendlyAlert.jsx";
+import { buildFriendlyError } from "../utils/friendlyError.js";
 
-const INITIAL_JOBS = [
-  {
-    id: "job-101",
-    title: "Full Finishing — 3BR Apartment",
-    propertyType: "Apartment",
-    location: "Zahraa El Maadi, Cairo",
-    trade: "finishing",
-    budget: 145000,
-    totalMilestones: 4,
-    completedMilestones: 2,
-    remainingDays: 18,
-    status: "IN_PROGRESS",
-  },
-  {
-    id: "job-102",
-    title: "Electrical & Lighting Layout — Duplex Villa",
-    propertyType: "Villa",
-    location: "New Cairo",
-    trade: "electricity",
-    budget: 88000,
-    totalMilestones: 3,
-    completedMilestones: 0,
-    remainingDays: 25,
-    status: "OPEN",
-  },
-];
-
-const PROVIDERS_FOR_INVITE = [
-  { id: "p1", name: "Mahmoud Hassan", tier: "Individual Worker", hours: 420, rate: 190, available: true },
-  { id: "p2", name: "Al-Rowad Finishing Group", tier: "Construction & Finishing Org", hours: 1850, rate: 340, available: true },
-  { id: "p3", name: "Delta Tiles Team", tier: "Team & Leader", hours: 910, rate: 250, available: false },
+const TRADE_ENUMS = [
+  "PLUMBING",
+  "ELECTRICAL",
+  "PAINTING",
+  "CARPENTRY",
+  "TILING",
+  "MARBLE_GRANITE",
+  "PLASTERING",
+  "GYPSUM_BOARD",
+  "ALUMETAL",
+  "HVAC",
+  "FLOORING",
+  "GLASS_MIRRORS",
+  "IRONWORK",
+  "INTERIOR_DESIGN",
+  "LANDSCAPING",
+  "SMART_HOME",
 ];
 
 export default function JobsPage() {
-  const [jobs, setJobs] = useState(INITIAL_JOBS);
-  const [invitedIds, setInvitedIds] = useState([]);
-  const [form, setForm] = useState({
-    title: "",
-    propertyType: "Apartment",
-    location: "",
-    trade: TRADES?.[0]?.id || "plumbing",
-    budget: "",
+  const [posts, setPosts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorAlert, setErrorAlert] = useState(null);
+  const [photos, setPhotos] = useState([]);
+
+  const [filters, setFilters] = useState({
+    q: "",
+    trade: "",
+    city: "",
+    property_type: "",
+    sort: "newest",
   });
 
-  const handleCreateJob = (e) => {
+  const [form, setForm] = useState({
+    title: "",
+    description: "",
+    property_type: "Apartment",
+    property_space: "",
+    location: "",
+    budget: "",
+    tradeType: TRADES?.[0]?.value || "PLUMBING",
+    tradeCount: "1",
+  });
+
+  const loadPosts = useCallback(async () => {
+    setErrorAlert(null);
+    try {
+      setLoading(true);
+      const res = await jobService.list({
+        q: filters.q.trim() || undefined,
+        trade: filters.trade || undefined,
+        city: filters.city.trim() || undefined,
+        property_type: filters.property_type.trim() || undefined,
+        sort: filters.sort || "newest",
+      });
+      setPosts(res?.data?.items || []);
+    } catch (err) {
+      setErrorAlert(err?.friendly || buildFriendlyError(err, document.documentElement.lang || "ar"));
+    } finally {
+      setLoading(false);
+    }
+  }, [filters]);
+
+  useEffect(() => {
+    loadPosts();
+  }, [loadPosts]);
+
+  const handleCreatePost = async (e) => {
     e.preventDefault();
-    if (!form.title.trim() || !form.budget) return;
-    setJobs((prev) => [
-      {
-        id: `job-${Date.now()}`,
-        title: form.title.trim(),
-        propertyType: form.propertyType,
-        location: form.location.trim() || "Cairo",
-        trade: form.trade,
-        budget: Number(form.budget),
-        totalMilestones: 3,
-        completedMilestones: 0,
-        remainingDays: 21,
-        status: "OPEN",
-      },
-      ...prev,
-    ]);
-    setForm({ title: "", propertyType: "Apartment", location: "", trade: form.trade, budget: "" });
+    setErrorAlert(null);
+
+    const countNum = Math.max(1, Math.min(50, Number(form.tradeCount) || 1));
+    const payload = {
+      title: form.title.trim(),
+      ...(form.description.trim() ? { description: form.description.trim() } : {}),
+      property_type: form.property_type.trim() || "Apartment",
+      ...(form.property_space.trim() ? { property_space: form.property_space.trim() } : {}),
+      location: form.location.trim(),
+      ...(form.budget !== "" ? { budget: Number(form.budget) } : {}),
+      trades: [{ type: form.tradeType, count: countNum }],
+    };
+
+    try {
+      setSubmitting(true);
+      await jobService.create(payload, photos);
+      setForm({
+        title: "",
+        description: "",
+        property_type: "Apartment",
+        property_space: "",
+        location: "",
+        budget: "",
+        tradeType: form.tradeType,
+        tradeCount: "1",
+      });
+      setPhotos([]);
+      await loadPosts();
+    } catch (err) {
+      setErrorAlert(err?.friendly || buildFriendlyError(err, document.documentElement.lang || "ar"));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <div style={{ display: "grid", gap: "20px" }}>
       <section className="sh-card">
-        <h1 style={{ margin: "0 0 6px", fontSize: "22px" }}>Post Finishing or Renovation Job</h1>
+        <h1 style={{ margin: "0 0 6px", fontSize: "22px" }}>Create Job Post</h1>
         <p style={{ margin: "0 0 16px", color: "var(--ink-secondary)", fontSize: "14px" }}>
-          Specify property type, location, trade category, and budget to receive structured offers.
+          Publishes directly to <code>/api/v1/posts</code> with trade requirements and optional photos (up to 10).
         </p>
 
         <form
-          onSubmit={handleCreateJob}
-          style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "12px" }}
+          onSubmit={handleCreatePost}
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
+            gap: "12px",
+          }}
         >
           <input
             className="sh-input"
-            placeholder="Project title"
+            maxLength={150}
+            placeholder="Title (e.g. Renovate kitchen)"
             value={form.title}
             onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
+            required
           />
-          <select
-            className="sh-select"
-            value={form.propertyType}
-            onChange={(e) => setForm((p) => ({ ...p, propertyType: e.target.value }))}
-          >
-            <option value="Apartment">Apartment</option>
-            <option value="Villa">Villa</option>
-          </select>
+
           <input
             className="sh-input"
-            placeholder="District / Area"
+            maxLength={50}
+            placeholder="Property type (Apartment / Villa)"
+            value={form.property_type}
+            onChange={(e) => setForm((p) => ({ ...p, property_type: e.target.value }))}
+            required
+          />
+
+          <input
+            className="sh-input"
+            maxLength={50}
+            placeholder="Space (e.g. 120 m2)"
+            value={form.property_space}
+            onChange={(e) => setForm((p) => ({ ...p, property_space: e.target.value }))}
+          />
+
+          <input
+            className="sh-input"
+            maxLength={200}
+            placeholder="Location (e.g. Nasr City, Cairo)"
             value={form.location}
             onChange={(e) => setForm((p) => ({ ...p, location: e.target.value }))}
+            required
           />
-          <select
-            className="sh-select"
-            value={form.trade}
-            onChange={(e) => setForm((p) => ({ ...p, trade: e.target.value }))}
-          >
-            {(TRADES || []).map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.nameEn || t.label || t.id}
-              </option>
-            ))}
-          </select>
+
           <input
             className="sh-input tabular-nums"
             type="number"
-            min="100"
+            min="0.01"
+            step="0.01"
             placeholder="Budget (EGP)"
             value={form.budget}
             onChange={(e) => setForm((p) => ({ ...p, budget: e.target.value }))}
           />
-          <button type="submit" className="sh-btn sh-btn--bronze">
-            Publish Job
-          </button>
+
+          <select
+            className="sh-select"
+            value={form.tradeType}
+            onChange={(e) => setForm((p) => ({ ...p, tradeType: e.target.value }))}
+          >
+            {TRADE_ENUMS.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+
+          <input
+            className="sh-input tabular-nums"
+            type="number"
+            min="1"
+            max="50"
+            placeholder="Workers count"
+            value={form.tradeCount}
+            onChange={(e) => setForm((p) => ({ ...p, tradeCount: e.target.value }))}
+            required
+          />
+
+          <input
+            className="sh-input"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            onChange={(e) => setPhotos(Array.from(e.target.files || []).slice(0, 10))}
+          />
+
+          <input
+            className="sh-input"
+            style={{ gridColumn: "1 / -1" }}
+            maxLength={5000}
+            placeholder="Description & scope details (optional)"
+            value={form.description}
+            onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
+          />
+
+          <FriendlyAlert error={errorAlert} onDismiss={() => setErrorAlert(null)} style={{ gridColumn: "1 / -1" }} />
+
+          <div style={{ gridColumn: "1 / -1" }}>
+            <button type="submit" className="sh-btn sh-btn--bronze" disabled={submitting}>
+              {submitting ? "Publishing..." : "Publish Post"}
+            </button>
+          </div>
         </form>
       </section>
 
-      <section style={{ display: "grid", gap: "12px" }}>
-        {jobs.map((job) => (
-          <article key={job.id} className="sh-card" style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "12px" }}>
-            <div>
-              <div style={{ display: "flex", gap: "8px", alignItems: "center", marginBottom: "4px" }}>
-                <strong>{job.title}</strong>
-                <span className="sh-tag sh-tag--bronze">{job.propertyType}</span>
-                <span className="sh-tag">{job.status}</span>
-              </div>
-              <div className="tabular-nums" style={{ fontSize: "13.5px", color: "var(--ink-secondary)" }}>
-                {job.location} · Budget: <strong>{job.budget.toLocaleString()} EGP</strong> · Milestones:{" "}
-                <strong>
-                  {job.completedMilestones}/{job.totalMilestones}
-                </strong>{" "}
-                · Remaining: <strong>{job.remainingDays}d</strong>
-              </div>
-            </div>
-          </article>
-        ))}
-      </section>
-
-      <section className="sh-card">
-        <h2 style={{ margin: "0 0 12px", fontSize: "18px" }}>Direct Provider Invitations</h2>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "12px" }}>
-          {PROVIDERS_FOR_INVITE.map((prov) => {
-            const invited = invitedIds.includes(prov.id);
-            return (
-              <div key={prov.id} style={{ border: "1px solid var(--border-stone)", borderRadius: "10px", padding: "14px", background: "var(--bg-canvas)" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
-                  <strong>{prov.name}</strong>
-                  <span className={`sh-tag ${prov.available ? "sh-tag--bronze" : ""}`}>
-                    {prov.available ? "Available" : "Busy"}
-                  </span>
-                </div>
-                <div style={{ fontSize: "12.5px", color: "var(--ink-secondary)", marginBottom: "8px" }}>{prov.tier}</div>
-                <div className="tabular-nums" style={{ fontSize: "13px", marginBottom: "10px" }}>
-                  Hours: <strong>{prov.hours}h</strong> · Rate: <strong>{prov.rate} EGP/hr</strong>
-                </div>
-                <button
-                  type="button"
-                  className="sh-btn sh-btn--bronze"
-                  disabled={!prov.available || invited}
-                  onClick={() => setInvitedIds((prev) => [...prev, prov.id])}
-                >
-                  {invited ? "Invited" : "Invite to Job"}
-                </button>
-              </div>
-            );
-          })}
+      <section className="sh-card" style={{ display: "grid", gap: "12px" }}>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+            gap: "10px",
+          }}
+        >
+          <input
+            className="sh-input"
+            placeholder="Search title / description..."
+            value={filters.q}
+            onChange={(e) => setFilters((p) => ({ ...p, q: e.target.value }))}
+          />
+          <input
+            className="sh-input"
+            placeholder="City filter..."
+            value={filters.city}
+            onChange={(e) => setFilters((p) => ({ ...p, city: e.target.value }))}
+          />
+          <select
+            className="sh-select"
+            value={filters.trade}
+            onChange={(e) => setFilters((p) => ({ ...p, trade: e.target.value }))}
+          >
+            <option value="">All Trades</option>
+            {TRADE_ENUMS.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+          <select
+            className="sh-select"
+            value={filters.sort}
+            onChange={(e) => setFilters((p) => ({ ...p, sort: e.target.value }))}
+          >
+            <option value="newest">Newest</option>
+            <option value="budget_high">Budget: High to Low</option>
+            <option value="budget_low">Budget: Low to High</option>
+          </select>
         </div>
+
+        {loading ? (
+          <div style={{ fontSize: "14px", color: "var(--ink-secondary)" }}>Loading posts...</div>
+        ) : posts.length === 0 ? (
+          <div style={{ fontSize: "14px", color: "var(--ink-secondary)" }}>No matching posts found.</div>
+        ) : (
+          <div style={{ display: "grid", gap: "10px" }}>
+            {posts.map((post) => (
+              <article
+                key={post.post_id}
+                style={{
+                  border: "1px solid var(--border-stone)",
+                  borderRadius: "10px",
+                  padding: "14px",
+                  background: "var(--bg-canvas)",
+                  display: "grid",
+                  gap: "6px",
+                }}
+              >
+                <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+                  <strong>{post.title}</strong>
+                  <span className="sh-tag sh-tag--bronze">{post.property_type}</span>
+                  <span className="sh-tag">{post.status}</span>
+                </div>
+                <div className="tabular-nums" style={{ fontSize: "13px", color: "var(--ink-secondary)" }}>
+                  {post.location}
+                  {post.property_space ? ` · ${post.property_space}` : ""}
+                  {post.budget ? ` · Budget: ${Number(post.budget).toLocaleString()} EGP` : ""}
+                </div>
+                {(post.trades || []).length > 0 && (
+                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                    {post.trades.map((tr) => (
+                      <span key={tr.type} className="sh-tag tabular-nums">
+                        {tr.type} × {tr.count}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );

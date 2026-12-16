@@ -13,7 +13,7 @@ export default function MainLayout({ children }) {
     () => localStorage.getItem("shatably_layout_mode") || "header-footer"
   );
   const [lang, setLang] = useState(
-    () => localStorage.getItem("shatably_lang") || "en"
+    () => localStorage.getItem("shatably_lang") || "ar"
   );
 
   useEffect(() => {
@@ -26,17 +26,21 @@ export default function MainLayout({ children }) {
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   }, [lang]);
 
+  const roleUpper = String(user?.role || "").toUpperCase();
+  const isAdmin = roleUpper === "ADMIN" || roleUpper === "SUPER_ADMIN";
+
   const navItems = [
     { to: "/dashboard", label: lang === "ar" ? "لوحة التحكم" : "Dashboard" },
     { to: "/jobs", label: lang === "ar" ? "المشاريع" : "Jobs" },
-    { to: "/providers", label: lang === "ar" ? "مقدمو الخدمات" : "Providers" },
+    { to: "/proposals", label: lang === "ar" ? "العروض والدعوات" : "Proposals" },
     { to: "/contracts", label: lang === "ar" ? "العقود" : "Contracts" },
     { to: "/milestones", label: lang === "ar" ? "المراحل" : "Milestones" },
-    { to: "/payments", label: lang === "ar" ? "المحفظة" : "Wallet" },
+    { to: "/payments", label: lang === "ar" ? "المدفوعات" : "Payments" },
     { to: "/messages", label: lang === "ar" ? "الرسائل" : "Messages" },
+    { to: "/activity", label: lang === "ar" ? "الإشعارات والتقييمات" : "Activity" },
     { to: "/settings", label: lang === "ar" ? "الإعدادات" : "Settings" },
-    ...(user?.role === "ADMIN"
-      ? [{ to: "/admin/approvals", label: lang === "ar" ? "الإدارة" : "Admin" }]
+    ...(isAdmin
+      ? [{ to: "/admin", label: lang === "ar" ? "الإدارة" : "Admin" }]
       : []),
   ];
 

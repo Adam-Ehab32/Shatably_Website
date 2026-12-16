@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+import FriendlyAlert from "../components/ui/FriendlyAlert.jsx";
+import { buildFriendlyError } from "../utils/friendlyError.js";
 import "./styles/login.css";
 
 export default function LoginPage() {
@@ -11,18 +13,20 @@ export default function LoginPage() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [errorMsg, setErrorMsg] = useState("");
+  const [errorAlert, setErrorAlert] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setErrorMsg("");
+    setErrorAlert(null);
+    const lang = document.documentElement.lang || "ar";
+
     try {
       setSubmitting(true);
       await login({ email: email.trim(), password });
       navigate(redirectTo, { replace: true });
     } catch (err) {
-      setErrorMsg(err?.message || "Invalid email or password");
+      setErrorAlert(err?.friendly || buildFriendlyError(err, lang));
     } finally {
       setSubmitting(false);
     }
@@ -61,11 +65,7 @@ export default function LoginPage() {
           />
         </label>
 
-        {errorMsg && (
-          <div style={{ fontSize: "13px", color: "#b91c1c", fontWeight: 600 }}>
-            {errorMsg}
-          </div>
-        )}
+        <FriendlyAlert error={errorAlert} onDismiss={() => setErrorAlert(null)} />
 
         <button type="submit" className="sh-btn sh-btn--bronze" disabled={submitting}>
           {submitting ? "Signing in..." : "Sign In"}
