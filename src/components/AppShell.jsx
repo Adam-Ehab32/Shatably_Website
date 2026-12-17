@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -7,11 +7,13 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { usePopover } from "@/lib/hooks";
 import { useLang } from "@/lib/i18n";
 import { providerName } from "@/lib/format";
 import { roleLabel } from "@/lib/labels";
 import LanguageToggle from "./LanguageToggle";
 import Logo from "./Logo";
+import ThemeToggle from "./ThemeToggle";
 import { Avatar, Dialog } from "./ui";
 
 // The first four entries become the tab bar on phones
@@ -60,7 +62,7 @@ function navFor(user, t) {
 
 const Count = ({ value }) =>
   value > 0 && (
-    <span className="grid min-w-5 animate-fade place-items-center rounded-full bg-clay px-1.5 text-[11px] leading-5 font-medium text-white">
+    <span className="grid min-w-5 animate-fade place-items-center rounded-full bg-clay px-1.5 text-[11px] leading-5 font-medium text-paper">
       {value > 99 ? "99+" : value}
     </span>
   );
@@ -89,28 +91,8 @@ function NavItem({ item: [to, label, Icon], count }) {
 function AccountMenu({ user, name }) {
   const { logout } = useAuth();
   const { t } = useLang();
-  const { pathname } = useLocation();
-  const [open, setOpen] = useState(false);
-  const box = useRef(null);
-  const trigger = useRef(null);
+  const { open, setOpen, box, trigger } = usePopover();
   const isProvider = user.role === "provider";
-
-  useEffect(() => setOpen(false), [pathname]);
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (e) => !box.current.contains(e.target) && setOpen(false);
-    const onKey = (e) => {
-      if (e.key !== "Escape") return;
-      setOpen(false);
-      trigger.current.focus();
-    };
-    document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
 
   const person = (
     <>
@@ -122,11 +104,11 @@ function AccountMenu({ user, name }) {
     </>
   );
   const arrow = <ChevronDown size={16} strokeWidth={1.8} aria-hidden="true" className={`shrink-0 text-ink-3 transition-transform duration-300 ease-soft ${open ? "rotate-180" : ""}`} />;
-  const toggle = { ref: trigger, type: "button", "aria-expanded": open, "aria-controls": "account-menu", onClick: () => setOpen(!open) };
+  const toggle = { ...trigger, "aria-controls": "account-menu" };
   const item = "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-ink-2 transition duration-300 hover:bg-sand hover:text-ink";
 
   return (
-    <div ref={box} className="relative ms-2" onBlur={(e) => e.relatedTarget && !box.current.contains(e.relatedTarget) && setOpen(false)}>
+    <div {...box} className="relative ms-2">
       {isProvider ? (
         <div className="flex items-center">
           <Link to="/providers/me" viewTransition aria-label={t(`${name}, open my profile`, `${name}، افتح صفحتي`)} title={t("My profile and portfolio", "صفحتي وأعمالي")} className="flex items-center gap-3 rounded-full p-1 transition duration-300 hover:bg-sand sm:pe-3">
@@ -141,7 +123,7 @@ function AccountMenu({ user, name }) {
         </button>
       )}
       {open && (
-        <div id="account-menu" className="absolute end-0 top-full mt-2 w-56 animate-rise rounded-2xl bg-paper p-2 shadow-xl ring-1 shadow-ink/10 ring-line">
+        <div id="account-menu" className="absolute end-0 top-full mt-2 w-56 animate-rise rounded-2xl bg-paper p-2 shadow-xl ring-1 shadow-shade/10 ring-line">
           <p className="truncate px-3 pt-1.5 pb-2 text-sm font-medium sm:hidden" dir="auto">{name}</p>
           <Link to="/settings" viewTransition onClick={() => setOpen(false)} className={item}>
             <Settings size={18} strokeWidth={1.7} aria-hidden="true" />{t("Settings", "الإعدادات")}
@@ -190,10 +172,11 @@ export default function AppShell() {
         </nav>
       </aside>
 
-      <div className="min-w-0 flex-1 px-4 pb-28 sm:px-8 lg:pb-16">
+      <div className="min-w-0 flex-1 overflow-x-clip px-4 pb-28 sm:px-8 lg:pb-16">
         <div className="sticky top-0 z-20 -mx-4 flex h-[72px] items-center gap-1 bg-plaster/90 px-4 backdrop-blur-md sm:-mx-8 sm:px-8">
           <Link to={nav[0][0]} viewTransition className="lg:hidden"><Logo /></Link>
           <LanguageToggle compact className="ms-auto" />
+          <ThemeToggle />
           <NavLink
             to="/notifications"
             viewTransition

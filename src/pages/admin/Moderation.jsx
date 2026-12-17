@@ -3,8 +3,9 @@ import { Link, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { FileText, Plus } from "lucide-react";
 import { Avatar, Button, ConfirmDialog, Dialog, Empty, Input, Loadable, PageHead, Pager, Panel, PhoneInput, Rating, SearchBox, Select, Status, Tag, Trade } from "@/components/ui";
+import { PhotoViewer } from "@/components/photos";
 import { ProviderLine, Rows } from "@/components/records";
-import { api, openProtectedFile } from "@/lib/api";
+import { api, protectedFiles } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { date, personName } from "@/lib/format";
 import { useAction, useFilters, useForm, useTitle } from "@/lib/hooks";
@@ -51,9 +52,16 @@ export function Verification() {
 
 function Papers({ providerId, onDone }) {
   const { t, lang } = useLang();
+  const [viewing, setViewing] = useState(null);
   const provider = useQuery({ queryKey: ["providers", providerId], queryFn: () => api.providers.get(providerId) });
   const docs = useQuery({ queryKey: ["docs", providerId], queryFn: () => api.providers.docs(providerId) });
-  const view = useAction((id) => openProtectedFile(`/providers/${providerId}/docs/${id}/file`));
+  const view = useAction(
+    async (start) => {
+      const urls = await protectedFiles(docs.data.map((d) => `/providers/${providerId}/docs/${d.id}/file`));
+      return { start, photos: docs.data.map((d, i) => ({ id: d.id, url: urls[i], alt: t(`Paper ${i + 1}`, `مستند ${i + 1}`) })) };
+    },
+    { onSuccess: setViewing }
+  );
   const decide = useAction((status) => api.providers.setDocStatus(providerId, status), { success: t("Decision saved", "تم حفظ القرار"), onSuccess: onDone });
   return (
     <Loadable query={provider} rows={2}>
@@ -64,10 +72,11 @@ function Papers({ providerId, onDone }) {
           <Loadable query={docs} rows={1} isEmpty={(d) => d.length === 0} empty={<p className="rounded-2xl bg-sand px-5 py-4">{t("No papers uploaded yet.", "لم تُرفع أي أوراق بعد.")}</p>}>
             {(list) => (
               <ul className="divide-y divide-line rounded-2xl bg-paper ring-1 ring-line">
-                {list.map((doc, i) => <li key={doc.id} className="flex items-center gap-3 px-4 py-3"><FileText size={18} strokeWidth={1.6} className="text-clay" aria-hidden="true" /><span className="flex-1">{t(`Paper ${i + 1}`, `مستند ${i + 1}`)}<span className="block text-sm text-ink-3">{date(doc.uploaded_at, lang)}</span></span><Button size="sm" variant="quiet" onClick={() => view.mutate(doc.id)}>{t("Open", "فتح")}</Button></li>)}
+                {list.map((doc, i) => <li key={doc.id} className="flex items-center gap-3 px-4 py-3"><FileText size={18} strokeWidth={1.6} className="text-clay" aria-hidden="true" /><span className="flex-1">{t(`Paper ${i + 1}`, `مستند ${i + 1}`)}<span className="block text-sm text-ink-3">{date(doc.uploaded_at, lang)}</span></span><Button size="sm" variant="quiet" onClick={() => view.mutate(i)}>{t("Open", "فتح")}</Button></li>)}
               </ul>
             )}
           </Loadable>
+          {viewing && <PhotoViewer {...viewing} onClose={() => setViewing(null)} />}
           <div className="flex justify-end gap-2">
             {p.doc_status !== "REJECTED" && <Button variant="danger" busy={decide.isPending && decide.variables === "REJECTED"} onClick={() => decide.mutate("REJECTED")}>{p.doc_status === "APPROVED" ? t("Remove approval", "إلغاء التوثيق") : t("Reject", "رفض")}</Button>}
             {p.doc_status !== "APPROVED" && <Button busy={decide.isPending && decide.variables === "APPROVED"} onClick={() => decide.mutate("APPROVED")}>{t("Approve", "موافقة")}</Button>}

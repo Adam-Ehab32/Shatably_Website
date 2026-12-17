@@ -15,6 +15,11 @@
       var l = localStorage.getItem("shatably_lang") === "en" ? "en" : "ar";
       document.documentElement.lang = l;
       document.documentElement.dir = l === "ar" ? "rtl" : "ltr";
+      // Same for the theme: their own choice, or else whatever the device uses
+      var d = localStorage.getItem("shatably_theme");
+      if (d !== "dark" && d !== "light") d = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      document.documentElement.dataset.theme = d;
+      if (d === "dark") document.querySelector('meta[name="theme-color"]').content = "#1B1917";
     </script>
   </head>
   <body>

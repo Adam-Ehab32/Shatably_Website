@@ -32,7 +32,7 @@ export function ToastProvider({ children }) {
       >
         <div className="flex flex-col items-center gap-2">
           {items.map(({ id, text, tone }) => (
-            <div key={id} className="flex max-w-md animate-rise items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-sm text-plaster shadow-lg shadow-ink/15">
+            <div key={id} className="flex max-w-md animate-rise items-center gap-3 rounded-2xl bg-night px-4 py-3 text-sm text-chalk shadow-lg shadow-shade/15">
               {tone === "ok" ? (
                 <Check size={18} className="shrink-0 text-[#b9d3bf]" />
               ) : (

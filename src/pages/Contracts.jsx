@@ -56,7 +56,7 @@ const DOT = {
   IN_PROGRESS: "bg-mist-soft text-mist-ink",
   SUBMITTED: "bg-honey-soft text-honey-ink",
   REJECTED: "bg-rose-soft text-rose-ink",
-  COMPLETED: "bg-[#8aa893] text-white",
+  COMPLETED: "bg-[#8aa893] text-paper",
 };
 
 function Details({ data }) {
@@ -125,12 +125,12 @@ function Details({ data }) {
                 <h2 className="text-lg">{user.role === "client" ? t("Your review", "تقييمك") : t("Client review", "تقييم العميل")}</h2>
                 {review.permissions.canEdit && <Button size="sm" variant="plain" onClick={() => setReviewing(true)}>{t("Edit", "تعديل")}</Button>}
               </div>
-              <p className="mt-2 flex gap-0.5" role="img" aria-label={t(`${review.rating} out of 5`, `${review.rating} من 5`)}>{[1, 2, 3, 4, 5].map((n) => <Star key={n} size={19} className={n <= review.rating ? "fill-[#e0a458] text-[#e0a458]" : "text-[#d9cdbf]"} />)}</p>
+              <p className="mt-2 flex gap-0.5" role="img" aria-label={t(`${review.rating} out of 5`, `${review.rating} من 5`)}>{[1, 2, 3, 4, 5].map((n) => <Star key={n} size={19} className={n <= review.rating ? "fill-[#e0a458] text-[#e0a458]" : "text-line-strong"} />)}</p>
               {review.comment && <p className="mt-3" dir="auto">{review.comment}</p>}
               {review.status === "UNPUBLISHED" && <p className="mt-3 text-sm text-ink-3">{t("Hidden by our team", "أخفاه فريقنا")}</p>}
             </Panel>
           ) : permissions.canReview && (
-            <div className="flex animate-rise flex-wrap items-center justify-between gap-4 rounded-3xl bg-[#f3ddd0] px-7 py-6">
+            <div className="flex animate-rise flex-wrap items-center justify-between gap-4 rounded-3xl bg-wash px-7 py-6">
               <div><h2 className="text-lg">{t("The work is done. How was it?", "انتهى العمل. كيف كانت التجربة؟")}</h2><p className="text-ink-2">{t("Your review helps the next homeowner choose.", "تقييمك يساعد صاحب البيت التالي على الاختيار.")}</p></div>
               <Button onClick={() => setReviewing(true)}>{t("Write a review", "اكتب تقييمًا")}</Button>
             </div>
@@ -182,7 +182,7 @@ export function PayDialog({ payment, onClose }) {
       <dl className="my-5 space-y-2 rounded-2xl bg-sand/70 px-5 py-4">
         <div className="flex justify-between"><dt>{t("Stage price", "سعر المرحلة")}</dt><dd>{money(payment?.amount, lang)}</dd></div>
         <div className="flex justify-between"><dt>{t("Platform fee", "رسوم المنصة")}</dt><dd>{money(payment?.fee, lang)}</dd></div>
-        <div className="flex justify-between border-t border-[#e0d5c6] pt-2 font-medium"><dt>{t("Total", "الإجمالي")}</dt><dd>{money(payment?.total, lang)}</dd></div>
+        <div className="flex justify-between border-t border-line-strong pt-2 font-medium"><dt>{t("Total", "الإجمالي")}</dt><dd>{money(payment?.total, lang)}</dd></div>
       </dl>
       <p className="mb-3">{t("Transfer the total, then upload a photo of the receipt. Our team checks it before paying your professional.", "حوّل الإجمالي، ثم ارفع صورة الإيصال. يراجعها فريقنا قبل الدفع لمقدم الخدمة.")}</p>
       <FileDrop files={files} onChange={setFiles} max={1} label={t("Choose the receipt", "اختر صورة الإيصال")} />

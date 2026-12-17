@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ChevronDown, ImagePlus, MapPin, Trash2 } from "lucide-react";
 import { Button, ButtonLink, ConfirmDialog, Dialog, Empty, Facts, FileDrop, IconButton, Loadable, Notice, PageHead, Panel, SearchBox, Status, Textarea, Trade } from "@/components/ui";
+import { PhotoDeck } from "@/components/photos";
 import { clientName, MessageButton, OfferFacts, ProviderLine, Rows, StagePlan } from "@/components/records";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -98,7 +99,6 @@ function Details({ post, permissions, applications, invitations, myApplication, 
 
 function Photos({ post, canAdd }) {
   const { t } = useLang();
-  const [viewing, setViewing] = useState(null);
   const [adding, setAdding] = useState(false);
   const [files, setFiles] = useState([]);
   const room = 10 - post.photos.length;
@@ -108,26 +108,14 @@ function Photos({ post, canAdd }) {
 
   return (
     <div>
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {post.photos.map((photo, i) => (
-          <li key={photo.id} className="group relative aspect-[4/3] overflow-hidden rounded-2xl bg-sand">
-            <button type="button" className="size-full" onClick={() => setViewing(photo)}>
-              <img src={photo.url} alt={t(`Photo ${i + 1} of the space`, `صورة ${i + 1} للمكان`)} loading="lazy" className="size-full object-cover transition duration-700 ease-soft group-hover:scale-[1.04]" />
-            </button>
-            {canAdd && <IconButton label={t("Remove photo", "حذف الصورة")} className="!absolute end-1.5 top-1.5 bg-paper/90" onClick={() => remove.mutate(photo.id)}><Trash2 size={16} /></IconButton>}
-          </li>
-        ))}
-        {canAdd && room > 0 && (
-          <li>
-            <button type="button" onClick={() => setAdding(true)} className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-[#d9cdbf] text-sm text-ink-2 transition duration-300 hover:bg-sand/60">
-              <ImagePlus size={20} strokeWidth={1.5} className="text-clay" />{t("Add photos", "أضف صورًا")}
-            </button>
-          </li>
-        )}
-      </ul>
-      <Dialog open={Boolean(viewing)} onClose={() => setViewing(null)} title={t("Photo", "صورة")} wide>
-        <img src={viewing?.url} alt="" className="max-h-[70dvh] w-full rounded-2xl object-contain" />
-      </Dialog>
+      <PhotoDeck className="aspect-[16/10]" photos={post.photos.map((photo, i) => ({ ...photo, alt: t(`Photo ${i + 1} of the space`, `صورة ${i + 1} للمكان`) }))}>
+        {canAdd && ((photo) => <IconButton label={t("Remove photo", "حذف الصورة")} disabled={remove.isPending} className="bg-paper/90 shadow-md shadow-shade/15" onClick={() => remove.mutate(photo.id)}><Trash2 size={17} /></IconButton>)}
+      </PhotoDeck>
+      {canAdd && room > 0 && (
+        <button type="button" onClick={() => setAdding(true)} className={`flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-line-strong text-sm text-ink-2 transition duration-300 hover:bg-sand/60 ${post.photos.length ? "mt-4 min-h-12" : "aspect-[16/6] flex-col"}`}>
+          <ImagePlus size={20} strokeWidth={1.5} className="text-clay" aria-hidden="true" />{t("Add photos", "أضف صورًا")}
+        </button>
+      )}
       <Dialog open={adding} onClose={() => setAdding(false)} title={t("Add photos", "أضف صورًا")}>
         <FileDrop files={files} onChange={setFiles} max={room} label={t("Choose photos", "اختر الصور")} />
         <div className="mt-6 flex justify-end"><Button disabled={!files.length} busy={add.isPending} onClick={() => add.mutate()}>{t("Upload", "رفع")}</Button></div>

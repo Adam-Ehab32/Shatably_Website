@@ -18,7 +18,8 @@ export default function Logo() {
   return (
     <span className="inline-flex items-center gap-2.5 font-display text-lg font-medium text-ink">
       <LogoMark />
-      {t("Shatably", "شطبلي")}
+      {/* The smallest phones need the room for the header buttons */}
+      <span className="max-[379px]:sr-only">{t("Shatably", "شطبلي")}</span>
     </span>
   );
 }

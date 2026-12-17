@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { Check } from "lucide-react";
 import LanguageToggle from "@/components/LanguageToggle";
 import Logo, { LogoMark } from "@/components/Logo";
+import ThemeToggle from "@/components/ThemeToggle";
 import RoomScene from "@/components/RoomScene";
 import { ButtonLink } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
@@ -10,7 +11,7 @@ import { useTitle } from "@/lib/hooks";
 import { TRADES, tradeLabel } from "@/lib/labels";
 
 // The bar above each step deepens from bare plaster to finished clay
-const COATS = ["#e6dccd", "#f0d9c8", "#dfae91", "#a65f40"];
+const COATS = ["var(--color-sand-deep)", "var(--color-wash)", "var(--color-ramp-3)", "var(--color-clay)"];
 
 export default function Landing() {
   const { t } = useLang();
@@ -26,7 +27,7 @@ export default function Landing() {
 
   const sides = [
     {
-      bg: "bg-[#f3ddd0]",
+      bg: "bg-wash",
       title: t("For homeowners", "لأصحاب البيوت"),
       points: [
         t("Papers are checked before anyone can make an offer", "نراجع أوراق مقدم الخدمة قبل أن يقدّم أي عرض"),
@@ -37,7 +38,7 @@ export default function Landing() {
       cta: t("Post a job", "أضف مشروعك"),
     },
     {
-      bg: "bg-[#dde7da]",
+      bg: "bg-leaf",
       title: t("For professionals", "لمقدمي الخدمة"),
       points: [
         t("Jobs matched to your trades and city", "مشاريع تناسب تخصصك ومدينتك"),
@@ -53,7 +54,8 @@ export default function Landing() {
     <div style={{ viewTransitionName: "page" }}>
       <header className="mx-auto flex h-20 max-w-6xl items-center gap-1 px-5">
         <Link to="/" className="me-auto"><Logo /></Link>
-        <LanguageToggle />
+        <LanguageToggle compact />
+        <ThemeToggle />
         {!user && <ButtonLink to="/login" variant="plain" size="sm">{t("Log in", "تسجيل الدخول")}</ButtonLink>}
         <ButtonLink to={user ? "/home" : "/register"} size="sm" className={user ? "" : "max-sm:hidden"}>
           {user ? t("Open my account", "افتح حسابي") : t("Join Shatably", "انضم إلى شطبلي")}
@@ -113,7 +115,7 @@ export default function Landing() {
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {Object.entries(TRADES).map(([code, [, , Icon, color]]) => (
                 <li key={code} className="overflow-hidden rounded-2xl bg-paper ring-1 ring-line transition duration-500 ease-soft hover:-translate-y-1">
-                  <span className="grid h-20 place-items-center" style={{ backgroundColor: color }}>
+                  <span className="tint grid h-20 place-items-center" style={{ "--tint": color }}>
                     <Icon size={24} strokeWidth={1.4} className="text-ink/75" aria-hidden="true" />
                   </span>
                   <span className="block px-3 py-3 text-center text-sm">{tradeLabel(code, t)}</span>
@@ -133,7 +135,7 @@ export default function Landing() {
                     <li key={point} className="flex gap-3"><Check size={18} className="mt-1 shrink-0" aria-hidden="true" />{point}</li>
                   ))}
                 </ul>
-                {!user && <ButtonLink to={to} className="mt-auto self-start !bg-ink hover:!bg-[#1f2628]">{cta}</ButtonLink>}
+                {!user && <ButtonLink to={to} className="mt-auto self-start !bg-ink !text-plaster hover:!bg-ink/85">{cta}</ButtonLink>}
               </div>
             ))}
           </div>

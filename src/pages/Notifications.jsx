@@ -52,7 +52,7 @@ export default function Notifications() {
                 return (
                   <li key={n.notification_id}>
                     <button type="button" onClick={() => open(n)} className="flex w-full items-center gap-4 px-5 py-4 text-start transition-colors duration-300 hover:bg-sand/50 focus-visible:-outline-offset-2 sm:px-7">
-                      <span className="grid size-11 shrink-0 place-items-center rounded-full" style={{ backgroundColor: color }}><Icon size={19} strokeWidth={1.6} aria-hidden="true" /></span>
+                      <span className="grid size-11 shrink-0 place-items-center rounded-full tint" style={{ "--tint": color }}><Icon size={19} strokeWidth={1.6} aria-hidden="true" /></span>
                       <span className="min-w-0 flex-1">
                         <span className="flex justify-between gap-3 text-sm text-ink-3"><span>{t(en, ar)}</span><span className="shrink-0">{ago(n.created_at, lang)}</span></span>
                         <span className={`block ${isNew ? "font-medium" : "text-ink-2"}`} dir="auto">{n.message}</span>

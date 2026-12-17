@@ -41,7 +41,7 @@ function useNextSteps(isClient) {
         steps.push({ key: m.m_id, to, dot: "#c9837b", title: t(`Changes requested on "${m.title}"`, `مطلوب تعديلات في "${m.title}"`), note: data.post.title });
       }
       if (isClient && m.permissions.canUploadPayment) {
-        steps.push({ key: `${m.m_id}-pay`, to, dot: "#a65f40", title: t(`Pay ${money(m.payment.total_amount, lang)} for "${m.title}"`, `ادفع ${money(m.payment.total_amount, lang)} عن "${m.title}"`), note: m.payment.status === "REJECTED" ? t("The last receipt was rejected", "تم رفض الإيصال السابق") : t("Then upload the transfer receipt", "ثم ارفع إيصال التحويل") });
+        steps.push({ key: `${m.m_id}-pay`, to, dot: "var(--color-clay)", title: t(`Pay ${money(m.payment.total_amount, lang)} for "${m.title}"`, `ادفع ${money(m.payment.total_amount, lang)} عن "${m.title}"`), note: m.payment.status === "REJECTED" ? t("The last receipt was rejected", "تم رفض الإيصال السابق") : t("Then upload the transfer receipt", "ثم ارفع إيصال التحويل") });
       }
     });
     const next = data.milestones.find((m) => m.status !== "COMPLETED");
@@ -81,7 +81,7 @@ function MemberHome({ user }) {
         <Notice
           tone={user.provider.doc_status === "REJECTED" ? "rose" : "honey"}
           title={user.provider.doc_status === "REJECTED" ? t("Your papers were not accepted", "لم يتم قبول أوراقك") : t("Your account isn't verified yet", "حسابك غير موثّق بعد")}
-          action={<ButtonLink to="/settings?tab=verification" size="sm" className="!bg-ink">{t("Upload papers", "ارفع الأوراق")}</ButtonLink>}
+          action={<ButtonLink to="/settings?tab=verification" size="sm" className="!bg-ink !text-plaster">{t("Upload papers", "ارفع الأوراق")}</ButtonLink>}
         >
           {t("You can look around now. Making offers opens once our team approves your papers.", "يمكنك التصفح الآن. تقديم العروض يُفتح بعد موافقة فريقنا على أوراقك.")}
         </Notice>
@@ -163,7 +163,7 @@ export function Progress({ completed, total }) {
 
 function ContractCard({ contract }) {
   return (
-    <Link to={`/contracts/${contract.c_id}`} viewTransition className="block rounded-3xl bg-paper p-6 ring-1 ring-line transition duration-500 ease-soft hover:-translate-y-0.5 hover:ring-[#d9cdbf]">
+    <Link to={`/contracts/${contract.c_id}`} viewTransition className="block rounded-3xl bg-paper p-6 ring-1 ring-line transition duration-500 ease-soft hover:-translate-y-0.5 hover:ring-line-strong">
       <h3 className="text-[17px]" dir="auto">{contract.post.title}</h3>
       <p className="mb-5 text-sm text-ink-2" dir="auto">{contract.counterpart?.name}</p>
       <Progress {...contract.progress} />

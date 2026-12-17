@@ -85,6 +85,28 @@ export default function RoomScene() {
             strokeWidth="2.5"
             style={{ fill: PAINTS[coat][0], transition: "fill .8s ease" }}
           />
+
+          {/* Pendant lamp. In dark mode the room dims, the window turns to night and the lamp lights it. */}
+          <defs>
+            <radialGradient id="lamplight" gradientUnits="userSpaceOnUse" cx="418" cy="100" r="330">
+              <stop offset="0" stopColor="#ffdf9e" stopOpacity=".85" />
+              <stop offset=".35" stopColor="#ffc97a" stopOpacity=".4" />
+              <stop offset="1" stopColor="#ffb765" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          <g className="after-dark">
+            <path d="M-9-9H649V489H-9Z" fill="#625459" style={{ mixBlendMode: "multiply" }} />
+            <path d="M82 78h60v152H82zM150 78h60v152h-60z" fill="#27324c" />
+            <path d="M82 206q30-22 60-4v28H82zM150 200q32-16 60 4v30h-60z" fill="#1d2a2c" />
+            <path d="M190 98a14 14 0 1 0 9 23 12 12 0 0 1-9-23Z" fill="#f6e7bd" />
+            <g fill="#f6ecd2"><circle cx="98" cy="104" r="1.6" /><circle cx="122" cy="128" r="1.3" /><circle cx="128" cy="94" r="1.8" /><circle cx="104" cy="158" r="1.3" /><circle cx="166" cy="150" r="1.6" /><circle cx="198" cy="168" r="1.3" /></g>
+            <path d="M-9-9H649V489H-9Z" fill="url(#lamplight)" className="lamplight" style={{ mixBlendMode: "soft-light" }} />
+            <path d="M-9-9H649V489H-9Z" fill="url(#lamplight)" className="lamplight" opacity=".3" />
+          </g>
+          <path d="M418 0v62" stroke="#586062" strokeWidth="3" />
+          <path d="M384 96a34 34 0 0 1 68 0Z" fill="#b46a49" />
+          <ellipse cx="418" cy="96" rx="34" ry="5" fill="#8a4b31" />
+          <ellipse cx="418" cy="97" rx="22" ry="4" fill="#ffe9b8" className="after-dark lamplight" />
         </svg>
       </div>
 

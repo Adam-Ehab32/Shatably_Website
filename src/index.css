@@ -27,6 +27,29 @@
   --color-mist-soft: #e3ecf0;
   --color-mist-ink: #3d5d6c;
 
+  /* One step deeper, for hover, strong lines and tinted panels */
+  --color-line-strong: #d9cdbf;
+  --color-sand-deep: #ebe2d6;
+  --color-wash: #f3ddd0;
+  --color-rose-deep: #f3d4ce;
+  --color-honey-deep: #f5e3bb;
+  --color-leaf: #dde7da;
+  --color-raised: #fffefc;
+
+  /* Dark in both themes: toasts, tooltips, the offer total */
+  --color-night: #2e3639;
+  --color-chalk: #fbf8f4;
+  --color-shade: #2e3639;
+
+  /* Charts: clay ramp and one colour per status */
+  --color-ramp-2: #c07f5f;
+  --color-ramp-3: #dba88d;
+  --color-done: #126c45;
+  --color-moving: #4a9ed2;
+  --color-waiting: #dda42f;
+  --color-stopped: #d66c61;
+  --color-gone: #b9b1a5;
+
   --font-sans: "IBM Plex Sans Arabic", system-ui, sans-serif;
   --font-display: "Alexandria", "IBM Plex Sans Arabic", system-ui, sans-serif;
 
@@ -43,10 +66,54 @@
   }
 }
 
+/* Dark: the same room after sunset. Same token names, so components don't need to know. */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-plaster: #1b1917;
+  --color-paper: #25221f;
+  --color-sand: #302c28;
+  --color-line: #3a3530;
+  --color-ink: #f0eae2;
+  --color-ink-2: #c5bdb2;
+  --color-ink-3: #a8a095;
+  --color-clay: #dc9673;
+  --color-clay-deep: #eeb496;
+  --color-clay-soft: #3d2a21;
+  --color-sage-soft: #29352c;
+  --color-sage-ink: #a9cdb2;
+  --color-honey-soft: #3b3018;
+  --color-honey-ink: #e6c377;
+  --color-rose-soft: #422a27;
+  --color-rose-ink: #efaca2;
+  --color-mist-soft: #263339;
+  --color-mist-ink: #a6cadb;
+  --color-line-strong: #5b534a;
+  --color-sand-deep: #3d3832;
+  --color-wash: #4b3328;
+  --color-rose-deep: #54332f;
+  --color-honey-deep: #4c3d1d;
+  --color-leaf: #2c3a2f;
+  --color-raised: #4a443d;
+  --color-night: #3d3832;
+  --color-shade: #000;
+  --color-ramp-2: #ab6f53;
+  --color-ramp-3: #7f5341;
+  --color-done: #1f8a5b;
+  --color-moving: #4a9ed2;
+  --color-waiting: #bd8f14;
+  --color-stopped: #c94a52;
+  --color-gone: #7d756a;
+}
+
 @layer base {
+  :root { --scrim: rgb(46 54 57 / 0.32); --behind-sheet: #b9bab8; --behind-viewer: #2a3134; --placeholder: #85877f; --shimmer: #faf6f0; }
+  [data-theme="dark"] { --scrim: rgb(0 0 0 / 0.55); --behind-sheet: #0c0b0a; --behind-viewer: #202629; --placeholder: #8f877c; --shimmer: #3d3832; }
+
   html { scroll-behavior: smooth; scrollbar-gutter: stable; background: var(--color-plaster); transition: background-color 0.28s ease; }
   /* A dialog's backdrop can't cover the scrollbar gutter, so tint it to match */
-  html:has(dialog.sheet[open]) { background: #b9bab8; }
+  html:has(dialog.sheet[open]) { background: var(--behind-sheet); }
+
+  html:has(dialog.viewer[open]) { overflow: hidden; background: var(--behind-viewer); }
 
   body {
     margin: 0;
@@ -73,7 +140,7 @@
 
   button, [role="button"], select, summary { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
-  ::selection { background: #f0d5c5; }
+  ::selection { background: var(--color-wash); }
 
   :focus-visible {
     outline: 2px solid var(--color-clay);
@@ -84,6 +151,11 @@
 }
 
 @layer components {
+  /* Paint-chip colours come from the data as pastels. In the dark each keeps its hue but goes deep,
+     and the palest ones gain a little colour. (Not oklch: browsers drop the hue of near-greys.) */
+  .tint { background-color: var(--tint); }
+  [data-theme="dark"] .tint { background-color: oklab(from var(--tint) 0.37 calc(a * 0.09 / (hypot(a, b) + 0.03)) calc(b * 0.09 / (hypot(a, b) + 0.03))); }
+
   .control {
     width: 100%;
     min-height: 46px;
@@ -96,12 +168,12 @@
     transition: border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
   }
   .control::-ms-reveal, .control::-ms-clear { display: none; } /* Edge adds its own eye button */
-  .control::placeholder { color: #85877f; }
-  .control:hover { border-color: #d9cdbf; }
+  .control::placeholder { color: var(--placeholder); }
+  .control:hover { border-color: var(--color-line-strong); }
   .control:focus {
     outline: none;
     border-color: var(--color-clay);
-    box-shadow: 0 0 0 4px rgb(166 95 64 / 0.12);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-clay) 14%, transparent);
   }
   .control[aria-invalid="true"] { border-color: #c9837b; }
   select.control {
@@ -110,6 +182,9 @@
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23586062' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 14px center;
+  }
+  [data-theme="dark"] select.control {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23c5bdb2' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
   }
   [dir="rtl"] select.control { background-position: left 14px center; }
 
@@ -123,7 +198,7 @@
 
   .skeleton {
     border-radius: 12px;
-    background: linear-gradient(90deg, var(--color-sand) 25%, #faf6f0 50%, var(--color-sand) 75%);
+    background: linear-gradient(90deg, var(--color-sand) 25%, var(--shimmer) 50%, var(--color-sand) 75%);
     background-size: 200% 100%;
     animation: shimmer 1.6s ease-in-out infinite;
   }
@@ -141,16 +216,43 @@
     background: rgb(46 54 57 / 0);
     transition: background-color 0.28s ease, overlay 0.28s allow-discrete, display 0.28s allow-discrete;
   }
-  dialog.sheet[open]::backdrop { background: rgb(46 54 57 / 0.32); }
+  dialog.sheet[open]::backdrop { background: var(--scrim); }
   @starting-style {
     dialog.sheet[open] { opacity: 0; transform: translateY(16px) scale(0.985); }
     dialog.sheet[open]::backdrop { background: rgb(46 54 57 / 0); }
   }
 
+  /* Dashboard marks: bars sweep in from the start side, ticks stand up from the middle */
+  .sweep { animation: sweep 0.9s var(--ease-soft) both; }
+  [dir="rtl"] .sweep:not(g) { animation-name: sweep-rtl; }
+  .tick { animation: stand 0.5s var(--ease-soft) both; }
+  @keyframes sweep { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  @keyframes sweep-rtl { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
+  @keyframes stand { from { transform: scaleY(0); } }
+
   /* The hero wall: new colour rolls across the old one */
   .wall-coat { animation: roll 0.95s var(--ease-soft) both; }
   @keyframes roll { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+  /* Dark mode in the hero: night falls outside and the lamp comes on */
+  :not([data-theme="dark"]) > body .after-dark { display: none; }
+  .lamplight { animation: lamp-on 1.1s ease 0.25s both; }
+  @keyframes lamp-on { 0%, 24% { opacity: 0; } 30% { opacity: 0.7; } 38% { opacity: 0.15; } }
+
+  /* Theme button: sun to moon */
+  .theme-icon { overflow: visible; }
+  .theme-icon > *, .theme-icon .bite { transform-origin: 12px 12px; transition: transform 0.6s var(--ease-soft), opacity 0.35s ease; }
+  .theme-icon .disc { transform: scale(0.5); }
+  .theme-icon .bite { transform: translate(12px, -12px); }
+  [data-theme="dark"] .theme-icon .disc { transform: rotate(-12deg); }
+  [data-theme="dark"] .theme-icon .bite { transform: none; }
+  [data-theme="dark"] .theme-icon .rays { transform: rotate(70deg) scale(0.4); opacity: 0; }
 }
+
+/* Changing theme: the new one grows in a circle from the button (lib/theme.js), over a still picture of the old one */
+html[data-switching] *:not(.theme-icon *) { transition: none !important; }
+html[data-switching] { transition: none !important; }
+html[data-switching] [style*="view-transition-name"] { view-transition-name: none !important; }
 
 /* Page changes cross-fade; the shell stays still */
 ::view-transition-old(root) { display: none; }
@@ -159,6 +261,9 @@
 ::view-transition-new(page) { animation: page-in 0.36s var(--ease-soft) both; }
 @keyframes page-out { to { opacity: 0; } }
 @keyframes page-in { from { opacity: 0; transform: translateY(8px); } }
+
+html[data-switching]::view-transition-old(root) { display: block; animation: none; mix-blend-mode: normal; }
+html[data-switching]::view-transition-new(root) { mix-blend-mode: normal; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {

@@ -163,15 +163,9 @@ export const api = {
   },
 };
 
-// Proofs and documents answer with a redirect to a signed file. Open the tab first (popup blockers
-// need the click), make sure the session is fresh, then point the tab at the file.
-export async function openProtectedFile(path) {
-  const tab = window.open("", "_blank");
-  try {
-    await api.auth.me();
-    if (tab) tab.location = BASE + path;
-  } catch (err) {
-    tab?.close();
-    throw err;
-  }
+// Receipts and papers answer with a redirect to a signed file, so an <img> or a link can use the
+// address directly. An <img> can't refresh an expired session, so do that first.
+export async function protectedFiles(paths) {
+  await api.auth.me();
+  return paths.map((path) => BASE + path);
 }

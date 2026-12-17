@@ -1,183 +1,325 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Download } from "lucide-react";
-import { Button, Input, Loadable, PageHead, Panel, Segmented } from "@/components/ui";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowRight, Banknote, BriefcaseBusiness, CalendarDays, Download, Handshake, HandCoins, ReceiptText, RefreshCw, ShieldCheck } from "lucide-react";
+import { BlockChart, Bars, CountUp, Delta, Funnel, SplitBar, STATE, TickStrip } from "@/components/charts";
+import { Button, Input, Loadable, Panel, Rating, Segmented, Status } from "@/components/ui";
 import { api } from "@/lib/api";
-import { date, dayInput, money } from "@/lib/format";
-import { useAction, useFilters, useTitle } from "@/lib/hooks";
+import { ago, date, dayInput, money } from "@/lib/format";
+import { useAction, useFilters, usePopover, useTitle } from "@/lib/hooks";
 import { useLang } from "@/lib/i18n";
 import { statusMeta } from "@/lib/labels";
 
-const DOT = { sage: "#8aa893", honey: "#e0b65c", mist: "#8fb0be", rose: "#cf8a81", sand: "#cfc5b7" };
+const LIVE = { refetchInterval: 60_000, placeholderData: keepPreviousData };
+
+/* ── Periods ─────────────────────────────────────────── */
+
+const shiftDays = (day, n) => new Date(Date.parse(day) + n * 864e5).toISOString().slice(0, 10);
+const yearBack = (day) => `${day.slice(0, 4) - 1}${day.slice(4).replace("-02-29", "-02-28")}`;
+// First day of the month n months before the given day's month
+const monthStart = (day, n) => {
+  const index = day.slice(0, 4) * 12 + (day.slice(5, 7) - 1) - n;
+  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}-01`;
+};
+
+// The chosen period, and the one before it to compare with (none for all time or an open-ended range)
+function readPeriod({ period = "12m", from, to }, t) {
+  const today = dayInput();
+  if (from || to) {
+    const days = from && (Date.parse(to ?? today) - Date.parse(from)) / 864e5 + 1;
+    return { key: "custom", range: { from, to }, before: from && { from: shiftDays(from, -days), to: shiftDays(from, -1) }, versus: t("vs the same length before", "مقارنة بالمدة السابقة") };
+  }
+  if (period === "30" || period === "90") {
+    const n = Number(period);
+    return { key: period, range: { from: dayInput(1 - n) }, before: { from: dayInput(1 - 2 * n), to: dayInput(-n) }, versus: t(`vs previous ${n} days`, `مقارنة بآخر ${n} يومًا قبلها`) };
+  }
+  if (period === "all") return { key: "all", range: {} };
+  const start = monthStart(today, 11);
+  return { key: "12m", range: { from: start }, before: { from: yearBack(start), to: yearBack(today) }, versus: t("vs a year earlier", "مقارنة بالعام السابق") };
+}
+
+// Months without payments are missing from the API; put them back so the time axis is honest
+function fillMonths(rows, first, last) {
+  const byMonth = new Map(rows.map((r) => [r.month, r]));
+  const out = [];
+  for (let key = [first, rows[0]?.month ?? first].sort()[0]; key <= last; key = monthStart(`${key}-01`, -1).slice(0, 7))
+    out.push(byMonth.get(key) ?? { month: key, completedPayments: 0, collected: "0", revenue: "0" });
+  return out.slice(-24);
+}
+
+const sum = (counts) => Object.values(counts).reduce((a, b) => a + b, 0);
+
+/* ── Page ────────────────────────────────────────────── */
 
 export default function Overview() {
   const { t, lang } = useLang();
-  const { filters, setFilter } = useFilters();
-  const range = { from: filters.from, to: filters.to };
-  const query = useQuery({ queryKey: ["admin", "stats", range], queryFn: () => api.admin.stats(range), placeholderData: keepPreviousData });
+  const { filters } = useFilters();
+  const { key, range, before, versus } = readPeriod(filters, t);
+  const stats = (r) => ({ queryKey: ["overview", "stats", r], queryFn: () => api.admin.stats(r), ...LIVE });
+  // The chart always shows at least a year of months, with the chosen period in the stronger colour
+  const last = (range.to ?? dayInput()).slice(0, 7);
+  const yearAgo = monthStart(`${last}-01`, 11);
+  const chartRange = key === "all" ? {} : { from: range.from && range.from < yearAgo ? monthStart(range.from, 0) : yearAgo, to: range.to };
+
+  const now = useQuery(stats(range));
+  const prev = useQuery({ ...stats(before), enabled: Boolean(before) });
+  const trend = useQuery(stats(chartRange));
   useTitle(t("Overview", "نظرة عامة"));
 
   return (
-    <div className="max-w-5xl">
-      <PageHead title={t("Overview", "نظرة عامة")} />
-      <div className="mb-8 flex flex-wrap items-end gap-4">
-        <Input label={t("From", "من")} type="date" max={range.to ?? dayInput()} className="w-44" value={range.from ?? ""} onChange={(e) => setFilter("from", e.target.value)} />
-        <Input label={t("To", "إلى")} type="date" min={range.from} className="w-44" value={range.to ?? ""} onChange={(e) => setFilter("to", e.target.value)} />
-        {(range.from || range.to) && <Button variant="plain" onClick={() => { setFilter("from", ""); setFilter("to", ""); }}>{t("All time", "كل الفترات")}</Button>}
-      </div>
+    <div>
+      <Toolbar period={key} range={range} updatedAt={now.dataUpdatedAt} fetching={now.isFetching} />
+      <Loadable query={now} rowClass="h-40">
+        {(s) => {
+          const was = before && !prev.isPlaceholderData ? prev.data : undefined;
+          const label = (status, kind) => statusMeta(status, kind, t).label;
+          const parts = (counts, kind, colors) => colors.map(([status, color]) => ({ label: label(status, kind), value: counts[status], color: STATE[color] }));
+          const rate = s.applications.acceptanceRate;
+          const jobs = s.posts.byStatus;
+          const hired = jobs.IN_PROGRESS + jobs.COMPLETED;
+          const cash = (n) => money(Math.round(n), lang);
+          const cards = [
+            { icon: HandCoins, tint: "bg-clay-soft text-clay-deep", label: t("Platform revenue", "إيرادات المنصة"), value: Number(s.finance.totalRevenue), before: was && Number(was.finance.totalRevenue), format: cash },
+            { icon: Banknote, tint: "bg-sage-soft text-sage-ink", label: t("Collected from clients", "المحصّل من العملاء"), value: Number(s.finance.totalCollected), before: was && Number(was.finance.totalCollected), format: cash },
+            { icon: BriefcaseBusiness, tint: "bg-mist-soft text-mist-ink", label: t("Jobs posted", "مشاريع منشورة"), value: sum(jobs), before: was && sum(was.posts.byStatus) },
+            { icon: Handshake, tint: "bg-honey-soft text-honey-ink", label: t("Offers accepted", "العروض المقبولة"), value: rate === null ? null : rate * 100, before: was && was.applications.acceptanceRate !== null ? was.applications.acceptanceRate * 100 : null, points: true, format: (n) => `${Math.round(n)}%` },
+          ];
+          return (
+            <div className={`space-y-5 transition-opacity duration-300 ${now.isPlaceholderData ? "opacity-60" : ""}`}>
+              <Waiting docs={s.docs.pending} />
 
-      <Loadable query={query} rowClass="h-40">
-        {(s) => (
-          <div className={`space-y-6 transition-opacity duration-300 ${query.isPlaceholderData ? "opacity-50" : ""}`}>
-            <section className="rounded-3xl bg-[#f3ddd0] p-6 sm:p-9">
-              <p className="text-ink-2">{t("Platform revenue", "إيرادات المنصة")}</p>
-              <p className="font-display text-[40px] leading-tight font-medium sm:text-[52px]">{money(s.finance.totalRevenue, lang)}</p>
-              <dl className="mt-6 grid gap-x-8 gap-y-4 sm:grid-cols-4">
-                {[
-                  [t("Collected from clients", "المحصّل من العملاء"), s.finance.totalCollected],
-                  [t("Paid to professionals", "المدفوع لمقدمي الخدمة"), s.finance.totalProviderPayouts],
-                  [t("Revenue still due", "إيرادات لم تُحصّل"), s.finance.outstandingRevenue],
-                  [t("Average contract", "متوسط قيمة العقد"), s.finance.averageContractValue],
-                ].map(([label, value]) => <div key={label}><dt className="text-sm text-ink-2">{label}</dt><dd className="text-lg font-medium">{money(value, lang) ?? t("None yet", "لا يوجد بعد")}</dd></div>)}
-              </dl>
-            </section>
+              <div className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                {cards.map(({ icon: Icon, tint, label: name, value, before: then, points, format }) => (
+                  <section key={name} className="rounded-3xl bg-paper p-5 ring-1 ring-line transition duration-300 ease-soft hover:-translate-y-0.5 hover:shadow-lg hover:shadow-shade/5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`grid size-9 place-items-center rounded-xl ${tint}`}><Icon size={18} strokeWidth={1.7} aria-hidden="true" /></span>
+                      {was && <Delta now={value} before={then} points={points} />}
+                    </div>
+                    <h2 className="mt-4 font-sans text-sm font-normal text-ink-2">{name}</h2>
+                    <p className="font-display text-2xl font-medium whitespace-nowrap">{value === null ? t("None yet", "لا يوجد بعد") : <CountUp value={value} format={format} />}</p>
+                    {was && <p className="mt-1 text-xs text-ink-3">{versus}</p>}
+                  </section>
+                ))}
+              </div>
 
-            <RevenueChart rows={s.finance.monthly} />
+              <div className="grid gap-5 xl:grid-cols-[1.9fr_1fr]">
+                <Panel className="flex min-w-0 animate-rise flex-col justify-between [animation-delay:120ms]">
+                  <Loadable query={trend} rows={1} rowClass="h-72">
+                    {(year) => (
+                      <BlockChart
+                        months={fillMonths(year.finance.monthly, (chartRange.from ?? yearAgo).slice(0, 7), last)}
+                        inRange={(m) => !range.from || m >= range.from.slice(0, 7)}
+                      />
+                    )}
+                  </Loadable>
+                  <dl className="mt-6 grid gap-4 border-t border-line pt-5 sm:grid-cols-3">
+                    {[
+                      [t("Paid to professionals", "المدفوع لمقدمي الخدمة"), s.finance.totalProviderPayouts],
+                      [t("Revenue still due", "إيرادات لم تُحصّل"), s.finance.outstandingRevenue],
+                      [t("Average contract", "متوسط قيمة العقد"), s.finance.averageContractValue],
+                    ].map(([name, value]) => <div key={name}><dt className="text-sm text-ink-3">{name}</dt><dd className="font-medium">{value === null ? t("None yet", "لا يوجد بعد") : <CountUp value={Number(value)} format={cash} />}</dd></div>)}
+                  </dl>
+                </Panel>
 
-            <div className="grid gap-6 sm:grid-cols-2">
-              <Breakdown title={t("Jobs", "المشاريع")} to="/posts" counts={s.posts.byStatus} />
-              <Breakdown title={t("Offers", "العروض")} counts={s.applications.byStatus} note={s.applications.acceptanceRate !== null && t(`${Math.round(s.applications.acceptanceRate * 100)}% of decided offers were accepted`, `تم قبول ${Math.round(s.applications.acceptanceRate * 100)}% من العروض المحسومة`)} />
-              <Breakdown title={t("Contracts", "العقود")} to="/contracts" counts={s.contracts.byStatus} />
-              <Breakdown title={t("Payments", "المدفوعات")} to="/payments" kind="payment" counts={s.payments.byStatus} />
-              <Panel>
-                <h2 className="mb-4 text-lg"><Link to="/admin/users" viewTransition className="hover:text-clay">{t("People", "المستخدمون")}</Link></h2>
-                <Counts rows={[[t("Clients", "العملاء"), s.users.byRole.client], [t("Professionals", "مقدمو الخدمة"), s.users.byRole.provider], [t("Admins", "المشرفون"), s.users.byRole.admin]]} />
-              </Panel>
-              <Panel>
-                <h2 className="mb-4 text-lg">{t("Quality", "الجودة")}</h2>
-                <Counts rows={[[t("Average review", "متوسط التقييم"), s.reviews.averageRating ?? t("None yet", "لا يوجد بعد")], [t("Reviews", "التقييمات"), s.reviews.count], [<Link key="docs" to="/admin/verification" viewTransition className="text-clay hover:underline">{t("Professionals to verify", "مقدمو خدمة للتوثيق")}</Link>, s.docs.pending]]} />
-              </Panel>
+                <Panel className="flex min-w-0 animate-rise flex-col [animation-delay:180ms]">
+                  <h2 className="text-lg">{t("From post to finished", "من النشر إلى الانتهاء")}</h2>
+                  <p className="mb-6 text-sm text-ink-3">{t("Where the jobs posted in this period are now", "أين وصلت المشاريع المنشورة في هذه الفترة")}</p>
+                  <Funnel steps={[[t("Posted", "نُشر"), sum(jobs)], [t("Work started", "بدأ العمل"), hired], [t("Finished", "انتهى"), jobs.COMPLETED]]} />
+                </Panel>
+              </div>
+
+              <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-[1fr_1.6fr_1fr]">
+                <Panel className="flex min-w-0 animate-rise flex-col [animation-delay:240ms]">
+                  <h2 className="mb-5 text-lg">{t("Payments", "المدفوعات")}</h2>
+                  <TickStrip parts={parts(s.payments.byStatus, "payment", [["COMPLETED", "done"], ["PENDING_VERIFICATION", "moving"], ["UNPAID", "waiting"], ["REJECTED", "stopped"]])} />
+                </Panel>
+                <Panel className="min-w-0 animate-rise [animation-delay:300ms] lg:max-xl:order-last lg:max-xl:col-span-2">
+                  <h2 className="mb-5 text-lg">{t("How things stand", "الوضع الحالي")}</h2>
+                  <div className="divide-y divide-line">
+                    <SplitBar title={t("Jobs", "المشاريع")} total={sum(jobs)} parts={parts(jobs, "post", [["COMPLETED", "done"], ["IN_PROGRESS", "moving"], ["OPEN", "waiting"], ["BANNED", "stopped"], ["CANCELLED", "gone"]])} />
+                    <SplitBar title={t("Offers", "العروض")} total={sum(s.applications.byStatus)} parts={parts(s.applications.byStatus, undefined, [["ACCEPTED", "done"], ["PENDING", "waiting"], ["REJECTED", "stopped"], ["WITHDRAWN", "gone"]])} />
+                    <SplitBar title={t("Contracts", "العقود")} total={sum(s.contracts.byStatus)} parts={parts(s.contracts.byStatus, undefined, [["COMPLETED", "done"], ["ACTIVE", "moving"], ["TERMINATED", "stopped"]])} />
+                  </div>
+                </Panel>
+                <Panel className="flex min-w-0 animate-rise flex-col justify-between gap-6 [animation-delay:360ms]">
+                  <div>
+                    <h2 className="mb-5 text-lg">{t("New people", "المستخدمون الجدد")}</h2>
+                    <Bars rows={[[t("Clients", "العملاء"), s.users.byRole.client], [t("Professionals", "مقدمو الخدمة"), s.users.byRole.provider], [t("Admins", "المشرفون"), s.users.byRole.admin]]} />
+                  </div>
+                  <div className="flex items-center justify-between gap-3 border-t border-line pt-5">
+                    <Link to="/admin/reviews" viewTransition className="text-ink-2 hover:text-clay">{t(`Reviews: ${s.reviews.count}`, `التقييمات: ${s.reviews.count}`)}</Link>
+                    <Rating value={s.reviews.averageRating} />
+                  </div>
+                </Panel>
+              </div>
+
+              <LatestPayments />
             </div>
-            <Exports range={range} />
-          </div>
-        )}
+          );
+        }}
       </Loadable>
     </div>
   );
 }
 
-const Counts = ({ rows }) => (
-  <dl className="space-y-2.5">{rows.map(([label, value, dot], i) => (
-    <div key={i} className="flex items-center gap-3"><dt className="flex flex-1 items-center gap-3 text-ink-2">{dot && <span aria-hidden="true" className="size-2.5 rounded-full" style={{ backgroundColor: dot }} />}{label}</dt><dd className="font-medium tabular-nums">{value}</dd></div>
-  ))}</dl>
-);
+/* ── Top row: freshness, period, export ──────────────── */
 
-function Breakdown({ title, to, counts, kind, note }) {
+const panelClass = "absolute end-0 top-full max-sm:start-0 max-sm:end-auto z-20 mt-2 animate-rise rounded-2xl bg-paper p-2 shadow-xl ring-1 shadow-shade/10 ring-line";
+
+function Toolbar({ period, range, updatedAt, fetching }) {
   const { t } = useLang();
+  const { setFilters } = useFilters();
   return (
-    <Panel>
-      <h2 className="mb-4 text-lg">{to ? <Link to={to} viewTransition className="hover:text-clay">{title}</Link> : title}</h2>
-      <Counts rows={Object.entries(counts).map(([status, n]) => { const { tone, label } = statusMeta(status, kind, t); return [label, n, DOT[tone]]; })} />
-      {note && <p className="mt-4 text-sm text-ink-3">{note}</p>}
-    </Panel>
+    <header className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-4">
+      <h1 className="me-auto text-[26px] sm:text-[30px]">{t("Overview", "نظرة عامة")}</h1>
+      <Freshness updatedAt={updatedAt} fetching={fetching} />
+      <Segmented
+        label={t("Period", "الفترة")}
+        value={period}
+        onChange={(next) => setFilters(next === "12m" ? {} : { period: next })}
+        options={[["30", t("30 days", "30 يومًا")], ["90", t("90 days", "90 يومًا")], ["12m", t("12 months", "12 شهرًا")], ["all", t("All time", "الكل")]]}
+      />
+      <div className="relative flex gap-3">
+        <Dates range={period === "custom" ? range : {}} on={period === "custom"} onChange={setFilters} />
+        <Exports range={range} />
+      </div>
+    </header>
   );
 }
 
-// Months without payments are missing from the API; put them back so the time axis is honest
-function fillMonths(rows) {
-  if (!rows.length) return [];
-  const byMonth = new Map(rows.map((r) => [r.month, r]));
-  const out = [];
-  let [y, m] = rows[0].month.split("-").map(Number);
-  const end = rows.at(-1).month;
-  for (let i = 0; i < 240; i++) {
-    const key = `${y}-${String(m).padStart(2, "0")}`;
-    out.push(byMonth.get(key) ?? { month: key, completedPayments: 0, collected: "0", revenue: "0" });
-    if (key === end) break;
-    if (++m > 12) { m = 1; y++; }
-  }
-  return out.slice(-24);
-}
-function niceMax(value) {
-  if (value <= 0) return 4;
-  const step = 10 ** Math.floor(Math.log10(value));
-  return [1, 2, 4, 5, 8, 10].map((k) => k * step).find((v) => v >= value);
-}
-
-function RevenueChart({ rows }) {
+function Freshness({ updatedAt, fetching }) {
   const { t, lang } = useLang();
-  const [view, setView] = useState("chart");
-  const [active, setActive] = useState(null);
-  const months = fillMonths(rows);
-  const max = niceMax(Math.max(0, ...months.map((m) => Number(m.revenue))));
-  const compact = (n) => new Intl.NumberFormat("en-US", { notation: max >= 10_000 ? "compact" : "standard" }).format(n);
-  const monthName = (key, long) => date(`${key}-15`, lang, long ? { month: "long", year: "numeric" } : { month: "short" });
-
+  const client = useQueryClient();
+  const [, tick] = useState(0);
+  const [spinning, setSpinning] = useState(false);
+  useEffect(() => {
+    const id = setInterval(() => tick((n) => n + 1), 15_000);
+    return () => clearInterval(id);
+  }, []);
+  // Fast answers still get one full turn, so the refresh is visible
+  useEffect(() => {
+    if (fetching) return setSpinning(true);
+    const id = setTimeout(() => setSpinning(false), 800);
+    return () => clearTimeout(id);
+  }, [fetching]);
   return (
-    <Panel>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div><h2 className="text-lg">{t("Revenue by month", "الإيرادات حسب الشهر")}</h2><p className="text-sm text-ink-3">{t("Platform fees from confirmed payments, EGP", "رسوم المنصة من الدفعات المؤكدة، بالجنيه")}</p></div>
-        {months.length > 0 && <Segmented label={t("View as", "طريقة العرض")} value={view} onChange={setView} options={[["chart", t("Chart", "رسم")], ["table", t("Table", "جدول")]]} />}
-      </div>
-      {months.length === 0 ? (
-        <p className="py-8 text-center text-ink-2">{t("No confirmed payments in this period.", "لا توجد دفعات مؤكدة في هذه الفترة.")}</p>
-      ) : view === "table" ? (
-        <div className="animate-fade overflow-x-auto">
-          <table className="w-full text-start tabular-nums">
-            <thead><tr className="text-sm text-ink-3">{[t("Month", "الشهر"), t("Payments", "الدفعات"), t("Collected", "المحصّل"), t("Revenue", "الإيرادات")].map((h) => <th key={h} className="py-2 pe-4 text-start font-normal">{h}</th>)}</tr></thead>
-            <tbody className="divide-y divide-line border-t border-line">{months.map((m) => <tr key={m.month}><th className="py-2.5 pe-4 text-start font-medium">{monthName(m.month, true)}</th><td className="pe-4">{m.completedPayments}</td><td className="pe-4 whitespace-nowrap">{money(m.collected, lang)}</td><td className="whitespace-nowrap">{money(m.revenue, lang)}</td></tr>)}</tbody>
-          </table>
-        </div>
-      ) : (
-        <div className="animate-fade flex gap-3">
-          <div className="flex h-52 flex-col justify-between text-end text-xs text-ink-3 tabular-nums" aria-hidden="true">{[4, 3, 2, 1, 0].map((i) => <span key={i} className="-my-2">{compact((max * i) / 4)}</span>)}</div>
-          <div className="min-w-0 flex-1">
-            <div className="relative h-52">
-              {[0, 1, 2, 3, 4].map((i) => <span key={i} aria-hidden="true" className="absolute inset-x-0 h-px bg-line" style={{ bottom: `${i * 25}%` }} />)}
-              <ul className="absolute inset-0 flex">
-                {months.map((m, i) => {
-                  const height = (Number(m.revenue) / max) * 100;
-                  const label = `${monthName(m.month, true)}: ${money(m.revenue, lang)}`;
-                  return (
-                    <li key={m.month} className="relative h-full min-w-0 flex-1">
-                      <button type="button" aria-label={label} onPointerEnter={() => setActive(i)} onPointerLeave={() => setActive(null)} onFocus={() => setActive(i)} onBlur={() => setActive(null)} className="flex size-full cursor-default items-end justify-center rounded-lg px-px">
-                        <span className={`w-full max-w-6 rounded-t-[4px] transition-[height,background-color] duration-700 ease-soft ${active === i ? "bg-[#c07a5a]" : "bg-clay"}`} style={{ height: `${height}%` }} />
-                      </button>
-                      {i === months.length - 1 && active === null && height > 0 && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 mb-1 flex justify-center text-xs font-medium whitespace-nowrap" style={{ bottom: `min(${height}%, 100% - 4px)` }}>{compact(Number(m.revenue))}</span>}
-                      {active === i && (
-                        <div role="tooltip" className={`pointer-events-none absolute bottom-full z-10 mb-1 w-max animate-fade rounded-2xl bg-ink px-4 py-2.5 text-sm text-plaster ${months.length < 3 ? "start-1/2 -translate-x-1/2 rtl:translate-x-1/2" : i < months.length / 2 ? "start-0" : "end-0"}`}>
-                          <p className="font-medium">{money(m.revenue, lang)}</p>
-                          <p className="opacity-80">{monthName(m.month, true)}</p>
-                          <p className="opacity-80">{t(`${m.completedPayments} payments, ${money(m.collected, lang)} collected`, `${m.completedPayments} دفعات، المحصّل ${money(m.collected, lang)}`)}</p>
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-            <div className="mt-2 flex text-center text-xs text-ink-3" aria-hidden="true">{months.map((m, i) => <span key={m.month} className="min-w-0 flex-1 whitespace-nowrap">{months.length <= 12 || i % 3 === 0 ? monthName(m.month) : ""}</span>)}</div>
-          </div>
-        </div>
+    <button type="button" title={t("Refresh now", "تحديث الآن")} onClick={() => client.invalidateQueries({ queryKey: ["overview"] })} className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm text-ink-2 transition duration-300 hover:bg-sand hover:text-ink">
+      <RefreshCw size={15} strokeWidth={1.8} className={spinning ? "animate-spin text-clay [animation-duration:0.8s]" : ""} aria-hidden="true" />
+      {spinning || !updatedAt ? t("Refreshing", "جارٍ التحديث") : t(`Updated ${ago(updatedAt, lang)}`, `آخر تحديث: ${ago(updatedAt, lang)}`)}
+    </button>
+  );
+}
+
+function Dates({ range, on, onChange }) {
+  const { t, lang } = useLang();
+  const { open, setOpen, box, trigger } = usePopover();
+  const [error, setError] = useState("");
+  const submit = (e) => {
+    e.preventDefault();
+    const next = Object.fromEntries(new FormData(e.currentTarget));
+    if (next.from && next.to && next.from > next.to) return setError(t("This is after the end date", "هذا التاريخ بعد تاريخ النهاية"));
+    setError("");
+    onChange(next);
+    setOpen(false);
+  };
+  const text = on ? [range.from, range.to].map((d, i) => (d ? date(d, lang, { day: "numeric", month: "short", ...(d.slice(0, 4) !== dayInput().slice(0, 4) && { year: "numeric" }) }) : i ? t("today", "اليوم") : t("start", "البداية"))).join(" – ") : t("Dates", "تواريخ");
+  return (
+    <div {...box} className="sm:relative">
+      <button {...trigger} className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-medium ring-1 transition duration-300 ring-inset ${on ? "bg-clay-soft text-clay-deep ring-transparent" : "bg-paper ring-line hover:bg-sand"}`}>
+        <CalendarDays size={16} strokeWidth={1.7} aria-hidden="true" />{text}
+      </button>
+      {open && (
+        <form onSubmit={submit} className={`${panelClass} grid w-72 gap-4 !p-5`}>
+          <Input label={t("From", "من")} name="from" type="date" min="2020-01-01" max={dayInput()} defaultValue={range.from} error={error} />
+          <Input label={t("To", "إلى")} name="to" type="date" min="2020-01-01" max={dayInput()} defaultValue={range.to} />
+          <Button type="submit" size="sm">{t("Show", "عرض")}</Button>
+        </form>
       )}
-    </Panel>
+    </div>
   );
 }
 
 function Exports({ range }) {
   const { t } = useLang();
+  const { open, setOpen, box, trigger } = usePopover();
   const download = useAction(async (type) => {
     const url = URL.createObjectURL(await api.admin.reportCsv(type, range));
     const link = Object.assign(document.createElement("a"), { href: url, download: `shatably-${[type, range.from, range.to].filter(Boolean).join("-")}.csv` });
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-  });
+  }, { onSuccess: () => setOpen(false) });
   return (
-    <Panel className="flex flex-wrap items-center justify-between gap-4">
-      <div><h2 className="text-lg">{t("Export data", "تصدير البيانات")}</h2><p className="text-sm text-ink-2">{t("CSV files for the dates above. They contain personal details.", "ملفات CSV للفترة المحددة أعلاه. تحتوي على بيانات شخصية.")}</p></div>
-      <div className="flex flex-wrap gap-2">
-        {[["users", t("Users", "المستخدمون")], ["posts", t("Jobs", "المشاريع")], ["contracts", t("Contracts", "العقود")], ["payments", t("Payments", "المدفوعات")]].map(([type, label]) => <Button key={type} size="sm" variant="quiet" busy={download.isPending && download.variables === type} onClick={() => download.mutate(type)}><Download size={15} />{label}</Button>)}
+    <div {...box} className="sm:relative">
+      <button {...trigger} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-paper px-4 text-sm font-medium ring-1 ring-line transition duration-300 ring-inset hover:bg-sand">
+        <Download size={16} strokeWidth={1.7} aria-hidden="true" />{t("Export", "تصدير")}
+      </button>
+      {open && (
+        <div className={`${panelClass} w-60`}>
+          <p className="px-3 pt-1.5 pb-2 text-xs text-ink-3">{t("CSV for the period above. Contains personal details.", "ملف CSV للفترة المحددة. يحتوي على بيانات شخصية.")}</p>
+          {[["users", t("Users", "المستخدمون")], ["posts", t("Jobs", "المشاريع")], ["contracts", t("Contracts", "العقود")], ["payments", t("Payments", "المدفوعات")]].map(([type, label]) => (
+            <Button key={type} size="sm" variant="plain" className="w-full !justify-start !rounded-xl !px-3" busy={download.isPending && download.variables === type} onClick={() => download.mutate(type)}>{label}</Button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ── What needs an admin, and what just happened ─────── */
+
+function Waiting({ docs }) {
+  const { t } = useLang();
+  const { data } = useQuery({ queryKey: ["overview", "receipts"], queryFn: () => api.payments.list({ status: "PENDING_VERIFICATION", limit: 1 }), ...LIVE });
+  const receipts = data?.meta.total ?? 0;
+  const items = [
+    [docs, "/admin/verification", ShieldCheck, t("Professionals to verify", "مقدمو خدمة بانتظار التوثيق")],
+    [receipts, "/payments?status=PENDING_VERIFICATION", ReceiptText, t("Receipts to check", "إيصالات بانتظار المراجعة")],
+  ].filter(([n]) => n > 0);
+  if (!items.length) return null;
+  return (
+    <div className="flex flex-wrap gap-3">
+      {items.map(([n, to, Icon, label]) => (
+        <Link key={to} to={to} viewTransition className="group inline-flex min-h-11 animate-fade items-center gap-2.5 rounded-full bg-honey-soft ps-4 pe-5 text-sm text-honey-ink transition duration-300 hover:bg-honey-deep">
+          <Icon size={17} strokeWidth={1.7} aria-hidden="true" />{label}<span className="font-medium">{n}</span>
+          <ArrowRight size={15} className="transition-transform duration-300 group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5" aria-hidden="true" />
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+function LatestPayments() {
+  const { t, lang } = useLang();
+  const query = useQuery({ queryKey: ["overview", "latest"], queryFn: () => api.payments.list({ limit: 6 }), ...LIVE });
+  return (
+    <Panel className="animate-rise !p-0 [animation-delay:420ms]">
+      <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-4 sm:px-7">
+        <h2 className="text-lg">{t("Latest payments", "أحدث المدفوعات")}</h2>
+        <Link to="/payments" viewTransition className="text-sm text-clay hover:underline">{t("See all", "عرض الكل")}</Link>
+      </div>
+      <div className="px-5 pb-5 sm:px-7">
+        <Loadable query={query} rows={3} rowClass="h-12" empty={<p className="py-6 text-center text-ink-2">{t("A payment appears when a stage is approved.", "تظهر الدفعة عند اعتماد إحدى المراحل.")}</p>}>
+          {({ items }) => (
+            <table className="w-full text-start">
+              <thead>
+                <tr className="text-sm text-ink-3 max-sm:sr-only">
+                  {[t("Stage", "المرحلة"), t("Job", "المشروع"), t("Due since", "مستحقة منذ"), t("Amount", "المبلغ"), t("Status", "الحالة")].map((h, i) => <th key={h} className={`pb-3 pe-4 text-start font-normal last:pe-0 ${{ 1: "max-md:hidden", 2: "max-md:hidden", 4: "max-sm:hidden" }[i] ?? ""}`}>{h}</th>)}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line border-t border-line">
+                {items.map((p) => (
+                  <tr key={p.p_id} className="transition-colors duration-300 hover:bg-sand/50">
+                    <th className="w-full max-w-0 py-3.5 pe-4 text-start font-medium sm:w-[34%]"><Link to={`/contracts/${p.contract_id}`} viewTransition className="block hover:text-clay"><span className="block truncate" dir="auto">{p.milestone.title}</span></Link><span className="mt-1 block sm:hidden"><Status value={p.status} kind="payment" /></span></th>
+                    <td className="max-w-0 pe-4 text-ink-2 max-md:hidden md:w-[28%]"><span className="block truncate" dir="auto">{p.post.title}</span></td>
+                    <td className="pe-4 whitespace-nowrap text-ink-2 max-md:hidden">{date(p.created_at, lang)}</td>
+                    <td className="whitespace-nowrap tabular-nums sm:pe-4">{money(p.total_amount, lang)}</td>
+                    <td className="max-sm:hidden"><Status value={p.status} kind="payment" /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </Loadable>
       </div>
     </Panel>
   );

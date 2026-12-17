@@ -99,7 +99,7 @@ function OfferForm({ post, offer, back }) {
         {stages.length < 20 && <Button variant="quiet" className="mt-4" onClick={() => setStages((l) => [...l, stage()])}><Plus size={17} />{t("Add a stage", "أضف مرحلة")}</Button>}
       </section>
 
-      <div className="sticky bottom-[76px] z-10 flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-ink px-6 py-4 text-plaster lg:bottom-6">
+      <div className="sticky bottom-[76px] z-10 flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-night px-6 py-4 text-chalk lg:bottom-6">
         <p><span className="block text-sm opacity-75">{t("Your price", "السعر الكلي")}</span><span className="font-display text-xl font-medium">{money(total, lang)}</span></p>
         <Button type="submit" busy={save.isPending}>{offer ? t("Save offer", "حفظ العرض") : t("Send offer", "إرسال العرض")}</Button>
       </div>

@@ -12,11 +12,11 @@ const cx = (...parts) => parts.filter(Boolean).join(" ");
 /* ── Actions ─────────────────────────────────────────── */
 
 const BUTTON = {
-  primary: "bg-clay text-white hover:bg-clay-deep",
-  soft: "bg-clay-soft text-clay-deep hover:bg-[#f2dccf]",
-  quiet: "bg-sand text-ink hover:bg-[#ebe2d6]",
+  primary: "bg-clay text-paper hover:bg-clay-deep",
+  soft: "bg-clay-soft text-clay-deep hover:bg-wash",
+  quiet: "bg-sand text-ink hover:bg-sand-deep",
   plain: "text-ink-2 hover:bg-sand hover:text-ink",
-  danger: "bg-rose-soft text-rose-ink hover:bg-[#f3d4ce]",
+  danger: "bg-rose-soft text-rose-ink hover:bg-rose-deep",
 };
 const buttonClass = (variant, size, className) =>
   cx(
@@ -117,7 +117,7 @@ export function Segmented({ label, value, onChange, options, className }) {
           type="button"
           aria-pressed={value === key}
           onClick={() => onChange(key)}
-          className={cx("min-h-9 rounded-full px-4 text-sm font-medium whitespace-nowrap transition duration-300 ease-soft", value === key ? "bg-paper text-ink shadow-sm shadow-ink/10" : "text-ink-2 hover:text-ink")}
+          className={cx("min-h-9 rounded-full px-4 text-sm font-medium whitespace-nowrap transition duration-300 ease-soft", value === key ? "bg-raised text-ink shadow-sm shadow-shade/10" : "text-ink-2 hover:text-ink")}
         >
           {text}
         </button>
@@ -155,8 +155,8 @@ export function TradePicker({ value, onChange, error }) {
               type="button"
               aria-pressed={on}
               onClick={() => onChange(on ? value.filter((c) => c !== code) : [...value, code])}
-              style={on ? { backgroundColor: color, borderColor: color } : undefined}
-              className={cx("inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-sm transition duration-300 ease-soft active:scale-95", on ? "font-medium text-ink" : "border-line text-ink-2 hover:border-[#d9cdbf] hover:text-ink")}
+              style={on ? { "--tint": color } : undefined}
+              className={cx("inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-sm transition duration-300 ease-soft active:scale-95", on ? "tint border-transparent font-medium text-ink" : "border-line text-ink-2 hover:border-line-strong hover:text-ink")}
             >
               {on ? <Check size={15} /> : <Icon size={15} strokeWidth={1.6} />}
               {tradeLabel(code, t)}
@@ -190,7 +190,7 @@ export function FileDrop({ files, onChange, max, accept = IMAGE_TYPES, maxMb = 5
         onDragOver={(e) => { e.preventDefault(); setOver(true); }}
         onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); add(e.dataTransfer.files); }}
-        className={cx("flex cursor-pointer flex-col items-center gap-1 rounded-2xl border border-dashed px-5 py-7 text-center transition duration-300 focus-within:border-clay", over ? "border-clay bg-clay-soft" : "border-[#d9cdbf] hover:bg-sand/60")}
+        className={cx("flex cursor-pointer flex-col items-center gap-1 rounded-2xl border border-dashed px-5 py-7 text-center transition duration-300 focus-within:border-clay", over ? "border-clay bg-clay-soft" : "border-line-strong hover:bg-sand/60")}
       >
         <ImagePlus size={22} strokeWidth={1.5} className="text-clay" aria-hidden="true" />
         <span className="text-sm font-medium">{label}</span>
@@ -233,7 +233,7 @@ export function Trade({ code, count }) {
   const { t } = useLang();
   const color = TRADES[code]?.[3];
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-[13px] text-ink" style={{ backgroundColor: color }}>
+    <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-[13px] text-ink tint" style={{ "--tint": color }}>
       {tradeLabel(code, t)}{count > 1 && <span className="text-ink-2">×{count}</span>}
     </span>
   );
@@ -241,7 +241,7 @@ export function Trade({ code, count }) {
 export function Avatar({ name, size = "size-11", seed = name }) {
   const tints = ["#eed3c2", "#d5e2e6", "#d8e4cf", "#f5e3b6", "#e6d0b6", "#dfdcea"];
   const index = [...(seed || "?")].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % tints.length;
-  return <span aria-hidden="true" className={cx("grid shrink-0 place-items-center rounded-full font-display text-sm font-medium text-ink", size)} style={{ backgroundColor: tints[index] }}>{initials(name)}</span>;
+  return <span aria-hidden="true" className={cx("tint grid shrink-0 place-items-center rounded-full font-display text-sm font-medium text-ink", size)} style={{ "--tint": tints[index] }}>{initials(name)}</span>;
 }
 export function Rating({ value, empty }) {
   const { t } = useLang();
@@ -260,7 +260,7 @@ export function StarInput({ value, onChange }) {
     <div role="radiogroup" aria-label={t("Rating", "التقييم")} className="flex gap-1" onMouseLeave={() => setHover(0)}>
       {[1, 2, 3, 4, 5].map((n) => (
         <button key={n} type="button" role="radio" aria-checked={value === n} aria-label={t(`${n} stars`, `${n} نجوم`)} onMouseEnter={() => setHover(n)} onClick={() => onChange(n)} className="rounded-full p-1.5 transition duration-200 hover:scale-110">
-          <Star size={28} strokeWidth={1.4} className={cx("transition-colors duration-200", n <= (hover || value) ? "fill-[#e0a458] text-[#e0a458]" : "text-[#cfc5b7]")} />
+          <Star size={28} strokeWidth={1.4} className={cx("transition-colors duration-200", n <= (hover || value) ? "fill-[#e0a458] text-[#e0a458]" : "text-line-strong")} />
         </button>
       ))}
     </div>
@@ -368,11 +368,11 @@ export function Dialog({ open, onClose, title, children, wide }) {
     <dialog
       ref={ref}
       aria-label={title}
-      onClose={onClose}
+      onClose={(e) => e.target === ref.current && onClose()} // React also sends us the close of a dialog inside this one
       onMouseDown={(e) => e.target === ref.current && onClose()}
-      className={cx("sheet max-h-[88dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-3xl bg-plaster p-0 text-ink shadow-2xl shadow-ink/20", wide ? "max-w-2xl" : "max-w-lg")}
+      className={cx("sheet max-h-[88dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-3xl bg-plaster p-0 text-ink shadow-2xl shadow-shade/20", wide ? "max-w-2xl" : "max-w-lg")}
     >
-      <div className="p-6 sm:p-8">
+      <div className="overflow-clip p-6 sm:p-8">
         <div className="mb-4 flex items-start justify-between gap-4">
           <h2 className="pt-1.5 text-xl">{title}</h2>
           <IconButton label={t("Close", "إغلاق")} className="-me-2 -mt-1" onClick={onClose}><X size={20} /></IconButton>

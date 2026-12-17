@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { BadgeCheck, Plus, SlidersHorizontal } from "lucide-react";
 import { Avatar, Button, ButtonLink, ConfirmDialog, Dialog, Empty, Facts, FileDrop, Input, Loadable, PageHead, Pager, Panel, Rating, SearchBox, Select, Status, Textarea, Trade } from "@/components/ui";
+import { PhotoDeck } from "@/components/photos";
 import { MessageButton, RowLink, Rows } from "@/components/records";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -143,6 +144,7 @@ function Portfolio({ providerId, count, canEdit }) {
   const [confirm, setConfirm] = useState(null);
   const query = useQuery({ queryKey: ["portfolio", providerId], queryFn: () => api.providers.portfolio(providerId), enabled: count > 0 });
   const remove = useAction((pid) => api.providers.deletePortfolio(pid), { success: t("Project removed", "تم حذف العمل"), onSuccess: () => { setConfirm(null); setViewing(null); } });
+  const photosOf = (item) => item.images.map((img, i) => ({ ...img, alt: t(`${item.title}, photo ${i + 1}`, `${item.title}، صورة ${i + 1}`) }));
   if (!count && !canEdit) return null;
 
   return (
@@ -158,12 +160,11 @@ function Portfolio({ providerId, count, canEdit }) {
           {(items) => (
             <ul className="stagger grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {items.map((item) => (
-                <li key={item.pid}>
-                  <button type="button" onClick={() => setViewing(item)} className="group w-full text-start">
-                    <span className="block aspect-[4/3] overflow-hidden rounded-3xl bg-[#eadfce]">
-                      {item.images[0] && <img src={item.images[0].url} alt="" loading="lazy" className="size-full object-cover transition duration-700 ease-soft group-hover:scale-[1.04]" />}
-                    </span>
-                    <span className="mt-3 block font-medium" dir="auto">{item.title}</span>
+                <li key={item.pid} className="relative flex flex-col justify-end has-data-moving:z-10">
+                  {item.images.length ? <PhotoDeck photos={photosOf(item)} /> : <div className="aspect-[4/3] rounded-3xl bg-sand-deep" />}
+                  <button type="button" onClick={() => setViewing(item)} className="mt-3 w-full text-start transition-colors duration-300 hover:text-clay">
+                    <span className="block font-medium" dir="auto">{item.title}</span>
+                    <span className="text-sm text-ink-3">{t("See details", "عرض التفاصيل")}</span>
                   </button>
                 </li>
               ))}
@@ -174,7 +175,7 @@ function Portfolio({ providerId, count, canEdit }) {
 
       <Dialog open={Boolean(viewing)} onClose={() => setViewing(null)} title={viewing?.title ?? ""} wide>
         {viewing?.description && <p className="mb-5 whitespace-pre-line text-ink-2" dir="auto">{viewing.description}</p>}
-        <div className="space-y-4">{viewing?.images.map((img, i) => <img key={img.id} src={img.url} alt={t(`Photo ${i + 1}`, `صورة ${i + 1}`)} className="w-full rounded-2xl" />)}</div>
+        {viewing && <PhotoDeck photos={photosOf(viewing)} />}
         {canEdit && (
           <div className="mt-6 flex justify-end gap-2">
             <Button variant="plain" onClick={() => setConfirm({ title: t("Remove this project?", "حذف هذا العمل؟"), body: t("Its photos are deleted too.", "سيتم حذف صوره أيضًا."), action: t("Remove project", "حذف العمل"), danger: true, run: () => remove.mutate(viewing.pid) })}>{t("Remove", "حذف")}</Button>

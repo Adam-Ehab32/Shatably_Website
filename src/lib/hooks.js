@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { useLang } from "./i18n";
 import { useToast } from "./toast";
 import { errorText } from "./errors";
@@ -64,8 +64,43 @@ export function useFilters() {
       },
       { replace: name !== "page" }
     );
-  return { filters, setFilter, clear: () => setParams({}, { replace: true }) };
+  const setFilters = (next) => setParams(Object.fromEntries(Object.entries(next).filter(([, v]) => v)), { replace: true });
+  return { filters, setFilter, setFilters, clear: () => setParams({}, { replace: true }) };
 }
+
+// A small panel under a button: closes on Escape, a click or focus elsewhere, and page changes.
+// Spread `box` on the wrapper and `trigger` on the button.
+export function usePopover() {
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef(null);
+  const triggerRef = useRef(null);
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (e) => !boxRef.current.contains(e.target) && setOpen(false);
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      triggerRef.current.focus();
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  return {
+    open,
+    setOpen,
+    box: { ref: boxRef, onBlur: (e) => e.relatedTarget && !boxRef.current.contains(e.relatedTarget) && setOpen(false) },
+    trigger: { ref: triggerRef, type: "button", "aria-expanded": open, onClick: () => setOpen(!open) },
+  };
+}
+
+// True when the person asked their device for less motion
+export const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function useDebounced(value, delay = 350) {
   const [debounced, setDebounced] = useState(value);

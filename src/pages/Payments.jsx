@@ -2,8 +2,9 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Button, ConfirmDialog, Empty, Loadable, PageHead, Pager, Status } from "@/components/ui";
+import { PhotoViewer } from "@/components/photos";
 import { Rows } from "@/components/records";
-import { api, openProtectedFile } from "@/lib/api";
+import { api, protectedFiles } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { date, money } from "@/lib/format";
 import { useAction, useFilters, useTitle } from "@/lib/hooks";
@@ -15,11 +16,15 @@ export default function Payments() {
   const { user } = useAuth();
   const { t, lang } = useLang();
   const { filters, setFilter } = useFilters();
+  const [receipt, setReceipt] = useState(null);
   const [paying, setPaying] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const isProvider = user.role === "provider";
   const query = useQuery({ queryKey: ["payments", filters], queryFn: () => api.payments.list(filters), placeholderData: keepPreviousData });
-  const viewProof = useAction((id) => openProtectedFile(`/payments/${id}/verification`));
+  const viewProof = useAction(
+    async (p) => [{ id: p.p_id, url: (await protectedFiles([`/payments/${p.p_id}/verification`]))[0], alt: t(`Receipt for ${p.milestone.title}`, `إيصال ${p.milestone.title}`) }],
+    { onSuccess: setReceipt }
+  );
   const decide = useAction(({ id, status, reason }) => api.payments.setStatus(id, status, reason), { success: t("Payment updated", "تم تحديث الدفعة"), onSuccess: () => setConfirm(null) });
   useTitle(t("Payments", "المدفوعات"));
 
@@ -53,7 +58,7 @@ export default function Payments() {
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <Status value={p.status} kind="payment" />
                     {p.permissions.canUploadProof && <Button size="sm" onClick={() => setPaying({ p_id: p.p_id, title: p.milestone.title, amount: p.milestone.amount, fee: p.fee_amount, total: p.total_amount })}>{p.status === "REJECTED" ? t("Upload a new receipt", "ارفع إيصالًا جديدًا") : t("Pay", "ادفع")}</Button>}
-                    {p.permissions.canViewProof && <Button size="sm" variant="quiet" onClick={() => viewProof.mutate(p.p_id)}>{t("View receipt", "عرض الإيصال")}</Button>}
+                    {p.permissions.canViewProof && <Button size="sm" variant="quiet" onClick={() => viewProof.mutate(p)}>{t("View receipt", "عرض الإيصال")}</Button>}
                     {p.permissions.allowedStatuses.map((status) => <Button key={status} size="sm" variant={status === "COMPLETED" ? "primary" : "plain"} onClick={() => ask(p, status)}>{status === "COMPLETED" ? t("Confirm", "تأكيد") : t("Reject", "رفض")}</Button>)}
                   </div>
                 </li>
@@ -63,6 +68,7 @@ export default function Payments() {
           </>
         )}
       </Loadable>
+      {receipt && <PhotoViewer photos={receipt} onClose={() => setReceipt(null)} />}
       <PayDialog payment={paying} onClose={() => setPaying(null)} />
       <ConfirmDialog confirm={confirm} onClose={() => setConfirm(null)} busy={decide.isPending} />
     </div>

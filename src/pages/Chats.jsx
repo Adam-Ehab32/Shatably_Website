@@ -36,7 +36,7 @@ export default function Chats() {
                     <span className={`truncate text-sm ${chat.unreadCount ? "font-medium text-ink" : "text-ink-2"}`}>
                       {chat.lastMessage ? <>{chat.lastMessage.isMine && t("You: ", "أنت: ")}<bdi>{chat.lastMessage.content}</bdi></> : t("No messages yet", "لا توجد رسائل بعد")}
                     </span>
-                    {chat.unreadCount > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-clay px-1.5 text-[11px] leading-5 text-white">{chat.unreadCount}</span>}
+                    {chat.unreadCount > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-clay px-1.5 text-[11px] leading-5 text-paper">{chat.unreadCount}</span>}
                   </span>
                 </span>
               </NavLink>
@@ -134,7 +134,7 @@ function Thread({ chatId, counterpart, unread }) {
                     <Fragment key={m.msg_id}>
                       {newDay && <li className="py-3 text-center text-xs text-ink-3">{day}</li>}
                       <li className={`flex animate-rise ${m.isMine ? "justify-end" : ""}`}>
-                        <div className={`max-w-[min(80%,32rem)] rounded-3xl px-4 py-2.5 ${m.isMine ? "rounded-ee-lg bg-[#f3ddd0]" : "rounded-es-lg bg-sand"}`}>
+                        <div className={`max-w-[min(80%,32rem)] rounded-3xl px-4 py-2.5 ${m.isMine ? "rounded-ee-lg bg-wash" : "rounded-es-lg bg-sand"}`}>
                           <p className="break-words whitespace-pre-line" dir="auto">{m.content}</p>
                           <p className="mt-0.5 flex items-center justify-end gap-1 text-[11px] text-ink-2">{time(m.sent_at, lang)}{m.isMine && m.read_at && <CheckCheck size={14} aria-label={t("Read", "مقروءة")} />}</p>
                         </div>
@@ -142,7 +142,7 @@ function Thread({ chatId, counterpart, unread }) {
                     </Fragment>
                   );
                 })}
-                {send.isPending && <li className="flex justify-end"><p className="max-w-[min(80%,32rem)] rounded-3xl rounded-ee-lg bg-[#f3ddd0] px-4 py-2.5 whitespace-pre-line opacity-60" dir="auto">{send.variables}</p></li>}
+                {send.isPending && <li className="flex justify-end"><p className="max-w-[min(80%,32rem)] rounded-3xl rounded-ee-lg bg-wash px-4 py-2.5 whitespace-pre-line opacity-60" dir="auto">{send.variables}</p></li>}
               </ul>
             </>
           )}
