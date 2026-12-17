@@ -1,0 +1,83 @@
+import { useEffect, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
+import { useLang } from "./i18n";
+import { useToast } from "./toast";
+import { errorText } from "./errors";
+
+// A mutation that refreshes everything on screen afterwards: most actions here change several
+// records at once (accepting an offer touches the post, the offer, a contract and notifications).
+export function useAction(mutationFn, { success, onSuccess, onError } = {}) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const { t } = useLang();
+  return useMutation({
+    mutationFn,
+    onSuccess: async (data, vars) => {
+      if (success) toast(success);
+      await onSuccess?.(data, vars);
+      queryClient.invalidateQueries();
+    },
+    onError: (err) => {
+      if (onError?.(err) !== true) toast(errorText(err, t), "error");
+      if (err.status === 409) queryClient.invalidateQueries();
+    },
+  });
+}
+
+// Form state plus the backend's per-field errors
+export function useForm(initial) {
+  const [values, setValues] = useState(initial);
+  const [errors, setErrors] = useState({});
+  const set = (name, value) => {
+    setValues((v) => ({ ...v, [name]: value }));
+    setErrors((e) => (e[name] ? { ...e, [name]: undefined } : e));
+  };
+  return {
+    values,
+    errors,
+    set,
+    setErrors,
+    bind: (name) => ({ name, value: values[name] ?? "", error: errors[name], onChange: (e) => set(name, e.target.value) }),
+    // Returns true when the errors were shown next to their fields
+    takeErrors: (err) => {
+      if (!err.errors?.length) return false;
+      setErrors(Object.fromEntries(err.errors.map((e) => [e.field, e.message])));
+      requestAnimationFrame(() => document.querySelector('[aria-invalid="true"]')?.focus());
+      return err.errors.every((e) => e.field in values);
+    },
+  };
+}
+
+// List filters live in the URL, so back, refresh and shared links keep them
+export function useFilters() {
+  const [params, setParams] = useSearchParams();
+  const filters = Object.fromEntries(params);
+  const setFilter = (name, value) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value) next.set(name, value);
+        else next.delete(name);
+        if (name !== "page") next.delete("page");
+        return next;
+      },
+      { replace: name !== "page" }
+    );
+  return { filters, setFilter, clear: () => setParams({}, { replace: true }) };
+}
+
+export function useDebounced(value, delay = 350) {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const id = setTimeout(() => setDebounced(value), delay);
+    return () => clearTimeout(id);
+  }, [value, delay]);
+  return debounced;
+}
+
+export function useTitle(title) {
+  useEffect(() => {
+    document.title = title ? `${title} · Shatably` : "Shatably | شطبلي";
+  }, [title]);
+}
