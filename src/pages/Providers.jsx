@@ -5,6 +5,7 @@ import { BadgeCheck, Plus, SlidersHorizontal } from "lucide-react";
 import { Avatar, Button, ButtonLink, ConfirmDialog, Dialog, Empty, Facts, FileDrop, Input, Loadable, PageHead, Pager, Panel, Rating, SearchBox, Select, Status, Textarea, Trade } from "@/components/ui";
 import { PhotoDeck } from "@/components/photos";
 import { MessageButton, RowLink, Rows } from "@/components/records";
+import { PortfolioSkeleton, ProjectFormSkeleton, ProviderProfileSkeleton, ProvidersListSkeleton, ReviewsSkeleton } from "@/components/skeletons";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { date, LIMITS, money, personName, providerName } from "@/lib/format";
@@ -56,7 +57,7 @@ export function Providers() {
           </div>
         )}
       </div>
-      <Loadable query={query} rowClass="h-32" empty={<Empty title={t("No one matches", "لا توجد نتائج")} action={<Button variant="quiet" onClick={clear}>{t("Clear filters", "مسح التصفية")}</Button>}>{t("Try another trade or city.", "جرّب تخصصًا أو محافظة أخرى.")}</Empty>}>
+      <Loadable query={query} skeleton={<ProvidersListSkeleton />} empty={<Empty title={t("No one matches", "لا توجد نتائج")} action={<Button variant="quiet" onClick={clear}>{t("Clear filters", "مسح التصفية")}</Button>}>{t("Try another trade or city.", "جرّب تخصصًا أو محافظة أخرى.")}</Empty>}>
         {(data) => (
           <div className={`transition-opacity duration-300 ${query.isPlaceholderData ? "opacity-50" : ""}`}>
             <Rows>
@@ -91,7 +92,7 @@ export function ProviderProfile() {
   const { user } = useAuth();
   const query = useQuery({ queryKey: ["providers", providerId], queryFn: () => api.providers.get(providerId) });
   return (
-    <Loadable query={query}>
+    <Loadable query={query} skeleton={<ProviderProfileSkeleton />}>
       {({ provider: p, portfolioCount, permissions }) => (
         <div className="max-w-4xl space-y-10">
           <header className="flex flex-wrap items-center gap-5">
@@ -156,7 +157,7 @@ function Portfolio({ providerId, count, canEdit }) {
       {count === 0 ? (
         <Empty title={t("Show what you've finished", "اعرض ما أنجزته")}>{t("Each completed contract can become a project here, with photos.", "كل عقد مكتمل يمكن أن يصبح عملًا هنا مع الصور.")}</Empty>
       ) : (
-        <Loadable query={query} rows={1} rowClass="h-52">
+        <Loadable query={query} skeleton={<PortfolioSkeleton count={count} />}>
           {(items) => (
             <ul className="stagger grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {items.map((item) => (
@@ -211,7 +212,7 @@ function ProjectForm({ item, taken, onDone }) {
     },
     { success: t("Project saved", "تم حفظ العمل"), onSuccess: onDone }
   );
-  if (!item && contracts.isPending) return <div className="skeleton h-40" />;
+  if (!item && contracts.isPending) return <ProjectFormSkeleton />;
   if (!item && free.length === 0) return <p className="text-ink-2">{t("Projects come from completed contracts, and you don't have one waiting to be added.", "تُضاف الأعمال من العقود المكتملة، ولا يوجد عقد متاح للإضافة حاليًا.")}</p>;
   return (
     <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
@@ -240,7 +241,7 @@ function Reviews({ providerId }) {
   return (
     <section>
       <h2 className="mb-4 text-xl">{t("Reviews", "التقييمات")}</h2>
-      <Loadable query={query} rows={2} empty={<p className="text-ink-2">{t("No reviews yet.", "لا توجد تقييمات بعد.")}</p>}>
+      <Loadable query={query} skeleton={<ReviewsSkeleton />} empty={<p className="text-ink-2">{t("No reviews yet.", "لا توجد تقييمات بعد.")}</p>}>
         {(data) => (
           <>
             <ul className="stagger grid gap-4 sm:grid-cols-2">

@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Button, FileDrop, Input, Notice, PageHead, Panel, PhoneInput, Segmented, Select, Status, Textarea, TradePicker } from "@/components/ui";
+import { Button, Dialog, FileDrop, Input, Notice, PageHead, Panel, PhoneInput, Segmented, Select, Status, Textarea, TradePicker } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { date, dayInput, LIMITS } from "@/lib/format";
+import { errorText } from "@/lib/errors";
 import { useAction, useForm, useTitle } from "@/lib/hooks";
 import { useLang } from "@/lib/i18n";
 import { CITIES } from "@/lib/labels";
@@ -28,6 +29,7 @@ export default function Settings() {
       <Segmented className="mb-8" label={t("Section", "القسم")} value={tab} onChange={(v) => setParams({ tab: v }, { replace: true })} options={tabs} />
       <div key={tab} className="animate-rise">
         {tab === "account" && <Account />}
+        {tab === "account" && user.role !== "admin" && <DeleteAccount />}
         {tab === "work" && <Work />}
         {tab === "verification" && <Verification />}
         {tab === "password" && <Password />}
@@ -60,6 +62,50 @@ function Account() {
       </Panel>
       <div className="mt-6 flex justify-end"><Button type="submit" disabled={!Object.keys(diff).length} busy={save.isPending}>{t("Save changes", "حفظ التعديلات")}</Button></div>
     </form>
+  );
+}
+
+// Hard delete: the API refuses (409) while a contract is active or a payment isn't settled yet
+function DeleteAccount() {
+  const { endSession } = useAuth();
+  const { t } = useLang();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [blocked, setBlocked] = useState("");
+  const form = useForm({ password: "" });
+  const close = () => { setOpen(false); setBlocked(""); form.set("password", ""); };
+  const remove = useAction(() => api.users.deleteMe(form.values.password), {
+    onSuccess: () => {
+      navigate("/login", { replace: true, state: { notice: t("Your account and everything in it were deleted.", "تم حذف حسابك وكل بياناته.") } });
+      endSession();
+    },
+    onError: (err) => {
+      if (err.status === 401 && /password/i.test(err.message)) return form.setErrors({ password: errorText(err, t) }), true;
+      if (err.status === 409) return setBlocked(errorText(err, t)), true;
+      return form.takeErrors(err);
+    },
+  });
+  return (
+    <>
+      <Panel className="mt-10 flex flex-wrap items-center justify-between gap-4 border border-rose-soft">
+        <div className="max-w-md">
+          <h2 className="text-lg">{t("Delete your account", "حذف حسابك")}</h2>
+          <p className="text-sm text-ink-2">{t("Your profile, jobs, offers, contracts, chats and files are removed for good. You can't do this while a contract is active or a payment is still due.", "سيتم حذف ملفك ومشاريعك وعروضك وعقودك ومحادثاتك وملفاتك نهائيًا. لا يمكن ذلك أثناء وجود عقد جارٍ أو دفعة مستحقة.")}</p>
+        </div>
+        <Button variant="danger" onClick={() => setOpen(true)}>{t("Delete account", "حذف الحساب")}</Button>
+      </Panel>
+      <Dialog open={open} onClose={close} title={t("Delete your account?", "حذف حسابك؟")}>
+        <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); setBlocked(""); remove.mutate(); }}>
+          <p className="text-ink-2">{t("This can't be undone. Type your password to confirm.", "لا يمكن التراجع عن ذلك. اكتب كلمة المرور للتأكيد.")}</p>
+          {blocked && <Notice tone="rose">{blocked}</Notice>}
+          <Input label={t("Password", "كلمة المرور")} type="password" autoComplete="current-password" dir="ltr" required {...form.bind("password")} />
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="plain" onClick={close}>{t("Cancel", "إلغاء")}</Button>
+            <Button type="submit" variant="danger" disabled={!form.values.password} busy={remove.isPending}>{t("Delete forever", "حذف نهائي")}</Button>
+          </div>
+        </form>
+      </Dialog>
+    </>
   );
 }
 

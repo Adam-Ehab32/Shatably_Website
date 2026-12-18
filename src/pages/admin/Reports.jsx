@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, ArrowUpDown, Download } from "lucide-react";
 import { Bars } from "@/components/charts";
+import { ReportsSkeleton } from "@/components/skeletons";
 import { Button, Empty, Input, Loadable, PageHead, Panel, Rating, Segmented, Trade } from "@/components/ui";
 import { api } from "@/lib/api";
 import { dayInput, money } from "@/lib/format";
@@ -126,7 +127,7 @@ export default function Reports() {
         </div>
       </div>
 
-      <Loadable query={query} rows={4} rowClass="h-14" isEmpty={(d) => d.rows.length === 0} empty={<Empty title={t("Nothing in this period", "لا توجد بيانات في هذه الفترة")}>{t("Try a longer period.", "جرّب فترة أطول.")}</Empty>}>
+      <Loadable query={query} skeleton={<ReportsSkeleton type={type} columns={report.columns.length} />} isEmpty={(d) => d.rows.length === 0} empty={<Empty title={t("Nothing in this period", "لا توجد بيانات في هذه الفترة")}>{t("Try a longer period.", "جرّب فترة أطول.")}</Empty>}>
         {(data) => {
           const chart = report.chart(data.rows);
           return (

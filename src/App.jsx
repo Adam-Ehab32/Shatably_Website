@@ -4,7 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import AppShell from "@/components/AppShell";
 import { Crashed, NotFound } from "@/components/ErrorScreen";
 import { LogoMark } from "@/components/Logo";
-import { Button, Empty, Skeleton } from "@/components/ui";
+import { RouteSkeleton } from "@/components/skeletons";
+import { Button, Empty } from "@/components/ui";
 import { AuthProvider, homeFor, useAuth } from "@/lib/auth";
 import { errorText } from "@/lib/errors";
 import { LanguageProvider, useLang } from "@/lib/i18n";
@@ -42,7 +43,7 @@ function SignedIn({ roles }) {
   if (failed) return <div className="mx-auto max-w-lg px-5 pt-32"><Empty title={t("Can't open your account", "تعذّر فتح حسابك")} action={<Button onClick={() => retry()}>{t("Try again", "إعادة المحاولة")}</Button>}>{errorText(failed, t)}</Empty></div>;
   if (!user) return <Navigate to="/login" replace />;
   if (roles && !roles.includes(user.role === "admin" ? user.admin_role : user.role)) return <NotFound />;
-  return <Suspense fallback={<Skeleton />}><Outlet /></Suspense>;
+  return <Suspense fallback={<RouteSkeleton />}><Outlet /></Suspense>;
 }
 
 // Log-in pages: someone already signed in goes to where their kind of account starts

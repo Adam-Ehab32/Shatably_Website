@@ -3,6 +3,7 @@ import { Link, NavLink, useParams } from "react-router-dom";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, CheckCheck, SendHorizontal } from "lucide-react";
 import { Avatar, Button, Empty, Loadable } from "@/components/ui";
+import { ChatsSkeleton, ThreadMessagesSkeleton } from "@/components/skeletons";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { errorText } from "@/lib/errors";
@@ -19,7 +20,7 @@ export default function Chats() {
   const current = chats.data?.find((c) => c.chat_id === chatId);
 
   return (
-    <Loadable query={chats} isEmpty={(d) => d.length === 0} empty={<Empty title={t("No conversations yet", "لا توجد محادثات بعد")}>{t("Start one from a profile, an offer or a contract.", "ابدأ محادثة من ملف شخصي أو عرض أو عقد.")}</Empty>}>
+    <Loadable query={chats} skeleton={<ChatsSkeleton hasChat={Boolean(chatId)} />} isEmpty={(d) => d.length === 0} empty={<Empty title={t("No conversations yet", "لا توجد محادثات بعد")}>{t("Start one from a profile, an offer or a contract.", "ابدأ محادثة من ملف شخصي أو عرض أو عقد.")}</Empty>}>
       {(list) => (
         <div className="flex h-[calc(100dvh-190px)] min-h-[420px] overflow-hidden rounded-3xl bg-paper ring-1 ring-line lg:h-[calc(100dvh-130px)]">
           <nav aria-label={t("Conversations", "المحادثات")} className={`w-full shrink-0 overflow-y-auto border-line p-2 md:block md:w-80 md:border-e ${chatId ? "hidden" : ""}`}>
@@ -122,7 +123,7 @@ function Thread({ chatId, counterpart, unread }) {
       </header>
 
       <div ref={scroller} onScroll={(e) => { const n = e.currentTarget; pinned.current = n.scrollHeight - n.scrollTop - n.clientHeight < 80; }} className="flex-1 overflow-y-auto px-4 py-5 sm:px-6" aria-live="polite">
-        <Loadable query={query} rowClass="h-12" isEmpty={(d) => d.pages[0].items.length === 0} empty={<p className="pt-10 text-center text-ink-3">{t("Say hello.", "ابدأ بالتحية.")}</p>}>
+        <Loadable query={query} skeleton={<ThreadMessagesSkeleton />} isEmpty={(d) => d.pages[0].items.length === 0} empty={<p className="pt-10 text-center text-ink-3">{t("Say hello.", "ابدأ بالتحية.")}</p>}>
           {() => (
             <>
               {query.hasNextPage && <div className="mb-4 text-center"><Button size="sm" variant="plain" busy={query.isFetchingNextPage} onClick={loadOlder}>{t("Earlier messages", "رسائل أقدم")}</Button></div>}

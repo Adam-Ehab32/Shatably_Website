@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Button, ButtonLink, ConfirmDialog, Empty, Loadable, PageHead, Pager, Panel, Segmented, Status } from "@/components/ui";
 import { clientName, MessageButton, OfferFacts, ProviderLine, RowLink, Rows, StagePlan } from "@/components/records";
+import { InvitationsSkeleton, OfferDetailsSkeleton, OffersListSkeleton } from "@/components/skeletons";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { money, providerName } from "@/lib/format";
@@ -32,7 +33,7 @@ export function Offers() {
     <div className="max-w-4xl">
       <PageHead title={title} />
       <StatusFilter statuses={OFFER_STATUSES} value={filters.status} onChange={(v) => setFilter("status", v)} />
-      <Loadable query={offers} empty={
+      <Loadable query={offers} skeleton={<OffersListSkeleton showProvider={!isProvider} />} empty={
         <Empty title={t("No offers here", "لا توجد عروض هنا")} action={isProvider && <ButtonLink to="/posts">{t("Find jobs", "ابحث عن مشاريع")}</ButtonLink>}>
           {isProvider ? t("Offers you make on jobs will show up here.", "ستظهر هنا العروض التي تقدمها.") : t("Offers on your jobs will show up here.", "ستظهر هنا العروض المقدمة على مشاريعك.")}
         </Empty>
@@ -65,7 +66,7 @@ export function OfferDetails() {
   const query = useQuery({ queryKey: ["applications", appId], queryFn: () => api.applications.get(appId) });
   useTitle(t("Offer", "عرض"));
   return (
-    <Loadable query={query}>
+    <Loadable query={query} skeleton={<OfferDetailsSkeleton />}>
       {({ application: app, permissions }) => (
         <div className="max-w-3xl space-y-6">
           <PageHead back={["/applications", user.role === "provider" ? t("My offers", "عروضي") : t("Offers", "العروض")]} title={app.jobPost.title} intro={<Status value={app.status} />} />
@@ -108,7 +109,7 @@ export function Invitations() {
     <div className="max-w-4xl">
       <PageHead title={t("Invitations", "الدعوات")} />
       <StatusFilter statuses={INVITATION_STATUSES} value={filters.status} onChange={(v) => setFilter("status", v)} />
-      <Loadable query={invitations} empty={<Empty title={t("No invitations", "لا توجد دعوات")}>{isProvider ? t("When a client asks for you by name, it shows up here.", "عندما يطلبك عميل بالاسم، ستظهر الدعوة هنا.") : t("Open one of your jobs to invite someone.", "افتح أحد مشاريعك لدعوة مقدم خدمة.")}</Empty>}>
+      <Loadable query={invitations} skeleton={<InvitationsSkeleton />} empty={<Empty title={t("No invitations", "لا توجد دعوات")}>{isProvider ? t("When a client asks for you by name, it shows up here.", "عندما يطلبك عميل بالاسم، ستظهر الدعوة هنا.") : t("Open one of your jobs to invite someone.", "افتح أحد مشاريعك لدعوة مقدم خدمة.")}</Empty>}>
         {(data) => (
           <>
             <div className="stagger space-y-4">

@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Minus, Plus } from "lucide-react";
 import { Button, FileDrop, IconButton, Input, Loadable, PageHead, Panel, Select, Textarea, TradePicker } from "@/components/ui";
+import { PostFormSkeleton } from "@/components/skeletons";
 import { api } from "@/lib/api";
 import { LIMITS } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
@@ -17,7 +18,7 @@ export function NewPost() {
 export function EditPost() {
   const { postId } = useParams();
   const query = useQuery({ queryKey: ["posts", postId], queryFn: () => api.posts.get(postId) });
-  return <Loadable query={query}>{({ post }) => <PostForm post={post} />}</Loadable>;
+  return <Loadable query={query} skeleton={<PostFormSkeleton editing />}>{({ post }) => <PostForm post={post} />}</Loadable>;
 }
 
 function PostForm({ post }) {

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, SlidersHorizontal } from "lucide-react";
 import { Button, ButtonLink, Empty, Input, Loadable, PageHead, Pager, SearchBox, Segmented, Select } from "@/components/ui";
-import { PostRow, Rows } from "@/components/records";
+import { PostListSkeleton, PostRow, Rows } from "@/components/records";
 import { api } from "@/lib/api";
 import { LIMITS } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
@@ -92,8 +92,7 @@ export default function Posts() {
 
       <Loadable
         query={posts}
-        rows={4}
-        rowClass="h-32"
+        skeleton={<PostListSkeleton count={4} showStatus={!isProvider} />}
         empty={
           filtering ? (
             <Empty title={t("No jobs match", "لا توجد مشاريع مطابقة")} action={<Button variant="quiet" onClick={clear}>{t("Clear filters", "مسح التصفية")}</Button>}>{t("Try fewer filters.", "جرّب تقليل خيارات التصفية.")}</Empty>

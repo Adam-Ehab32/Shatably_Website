@@ -2,6 +2,10 @@
 // meet, then a general explanation for the status; English readers get the backend's own words.
 const AR = [
   [/current password/i, "كلمة المرور الحالية غير صحيحة."],
+  [/password is incorrect/i, "كلمة المرور غير صحيحة."],
+  [/password to confirm account deletion/i, "اكتب كلمة المرور لتأكيد حذف الحساب."],
+  [/delete your account while you have active contracts/i, "لا يمكنك حذف حسابك وعندك عقود جارية. يجب أن تكتمل أو تُنهى أولًا."],
+  [/delete your account while payments/i, "لا يمكنك حذف حسابك وما زالت هناك دفعات مستحقة على عقودك."],
   [/invalid email or password/i, "البريد الإلكتروني أو كلمة المرور غير صحيحة."],
   [/account with this email already exists/i, "يوجد حساب بهذا البريد الإلكتروني. جرّب تسجيل الدخول."],
   [/account with this phone/i, "يوجد حساب بهذا الرقم."],

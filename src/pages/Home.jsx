@@ -2,7 +2,8 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { Link, Navigate } from "react-router-dom";
 import { ButtonLink, Empty, Loadable, Notice, PageHead } from "@/components/ui";
-import { PostRow, RowLink, Rows } from "@/components/records";
+import { PostListSkeleton, PostRow, RowLink, Rows } from "@/components/records";
+import { NextStepsSkeleton } from "@/components/skeletons";
 import { api } from "@/lib/api";
 import { homeFor, useAuth } from "@/lib/auth";
 import { money, providerName } from "@/lib/format";
@@ -90,7 +91,7 @@ function MemberHome({ user }) {
       <section>
         <h2 className="mb-4 text-xl">{t("Waiting for you", "في انتظارك")}</h2>
         {next.isPending ? (
-          <div className="skeleton h-32 !rounded-3xl" />
+          <NextStepsSkeleton count={3} />
         ) : next.steps.length === 0 ? (
           <p className="rounded-3xl bg-sand/60 px-7 py-8 text-ink-2">{t("Nothing needs your attention right now.", "لا يوجد ما يحتاج انتباهك الآن.")}</p>
         ) : (
@@ -127,7 +128,7 @@ function MemberHome({ user }) {
         </div>
         <Loadable
           query={jobs}
-          rows={2}
+          skeleton={<PostListSkeleton count={2} showStatus={isClient} />}
           empty={
             isClient ? (
               <Empty title={t("What would you like to change at home?", "ما الذي تود تغييره في بيتك؟")} action={<ButtonLink to="/posts/new">{t("Post your first job", "أضف أول مشروع")}</ButtonLink>}>

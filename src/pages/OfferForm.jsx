@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { Button, IconButton, Input, Loadable, Notice, PageHead, Panel, Textarea } from "@/components/ui";
+import { OfferFormSkeleton } from "@/components/skeletons";
 import { api } from "@/lib/api";
 import { dayInput, LIMITS, money } from "@/lib/format";
 import { useAction, useForm, useTitle } from "@/lib/hooks";
@@ -13,7 +14,7 @@ export function NewOffer() {
   const { t } = useLang();
   const query = useQuery({ queryKey: ["posts", postId], queryFn: () => api.posts.get(postId) });
   return (
-    <Loadable query={query}>
+    <Loadable query={query} skeleton={<OfferFormSkeleton />}>
       {({ post, permissions }) =>
         permissions.canApply ? (
           <OfferForm post={post} back={`/posts/${postId}`} />
@@ -33,7 +34,7 @@ export function NewOffer() {
 export function EditOffer() {
   const { appId } = useParams();
   const query = useQuery({ queryKey: ["applications", appId], queryFn: () => api.applications.get(appId) });
-  return <Loadable query={query}>{({ application }) => <OfferForm post={application.jobPost} offer={application} back={`/applications/${appId}`} />}</Loadable>;
+  return <Loadable query={query} skeleton={<OfferFormSkeleton />}>{({ application }) => <OfferForm post={application.jobPost} offer={application} back={`/applications/${appId}`} />}</Loadable>;
 }
 
 let nextKey = 0;

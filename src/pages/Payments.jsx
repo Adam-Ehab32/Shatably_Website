@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Button, ConfirmDialog, Empty, Loadable, PageHead, Pager, Status } from "@/components/ui";
 import { PhotoViewer } from "@/components/photos";
 import { Rows } from "@/components/records";
+import { PaymentsListSkeleton } from "@/components/skeletons";
 import { api, protectedFiles } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { date, money } from "@/lib/format";
@@ -42,7 +43,7 @@ export default function Payments() {
     <div className="max-w-4xl">
       <PageHead title={t("Payments", "المدفوعات")} intro={isProvider ? t("Once a payment is confirmed, the platform pays you the stage price.", "بعد تأكيد الدفعة، تدفع لك المنصة سعر المرحلة.") : undefined} />
       <StatusFilter kind="payment" statuses={STATUSES} value={filters.status} onChange={(v) => setFilter("status", v)} />
-      <Loadable query={query} empty={<Empty title={t("No payments here", "لا توجد مدفوعات هنا")}>{t("A payment appears when a stage is approved.", "تظهر الدفعة عند اعتماد إحدى المراحل.")}</Empty>}>
+      <Loadable query={query} skeleton={<PaymentsListSkeleton isProvider={isProvider} />} empty={<Empty title={t("No payments here", "لا توجد مدفوعات هنا")}>{t("A payment appears when a stage is approved.", "تظهر الدفعة عند اعتماد إحدى المراحل.")}</Empty>}>
         {(data) => (
           <>
             <Rows>

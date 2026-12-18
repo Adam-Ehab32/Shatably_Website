@@ -6,7 +6,7 @@ import { ago, date, money, personName, providerName } from "@/lib/format";
 import { useAction } from "@/lib/hooks";
 import { useLang } from "@/lib/i18n";
 import { cityLabel, propertyLabel, providerTypeLabel } from "@/lib/labels";
-import { Avatar, Button, Rating, Status, Trade } from "./ui";
+import { Avatar, Bone, Button, LoadingBox, Rating, Status, Trade } from "./ui";
 
 export const Rows = ({ children, className = "" }) => (
   <ul className={`stagger divide-y divide-line overflow-hidden rounded-3xl bg-paper ring-1 ring-line ${className}`}>{children}</ul>
@@ -104,3 +104,76 @@ export function MessageButton({ body, variant = "quiet", size }) {
 }
 
 export const clientName = (client) => personName(client);
+
+export function RowsSkeleton({ count = 4, className = "", nested = false, children }) {
+  return (
+    <LoadingBox nested={nested}>
+      <ul className={`divide-y divide-line overflow-hidden rounded-3xl bg-paper ring-1 ring-line ${className}`}>
+        {Array.from({ length: count }, (_, i) => (
+          <li key={i}>{children(i)}</li>
+        ))}
+      </ul>
+    </LoadingBox>
+  );
+}
+
+const POST_WIDTHS = ["w-56", "w-72", "w-48", "w-64"];
+export function PostListSkeleton({ count = 4, showStatus = false, nested = false }) {
+  return (
+    <RowsSkeleton count={count} nested={nested}>
+      {(i) => (
+        <div className="px-5 py-5 sm:px-7">
+          <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+            <Bone className={`h-5 max-w-[70%] rounded-md ${POST_WIDTHS[i % POST_WIDTHS.length]}`} />
+            <Bone className="h-5 w-24 rounded-md" />
+          </div>
+          <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            <Bone className="h-3.5 w-28 rounded-md" />
+            <Bone className="h-3.5 w-24 rounded-md" />
+            <Bone className="h-3.5 w-14 rounded-md" />
+          </div>
+          <div className="mt-3.5 flex flex-wrap items-center gap-2">
+            {showStatus && <Bone className="h-6 w-20 rounded-full" />}
+            <Bone className="h-6 w-20 rounded-full" />
+            <Bone className="h-6 w-24 rounded-full" />
+          </div>
+        </div>
+      )}
+    </RowsSkeleton>
+  );
+}
+
+export function ProviderLineSkeleton({ size = "size-11" }) {
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <Bone className={`shrink-0 rounded-full ${size}`} />
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <Bone className="h-4 w-36 max-w-full rounded-md" />
+        <div className="flex items-center gap-3">
+          <Bone className="h-3.5 w-28 rounded-md" />
+          <Bone className="h-3.5 w-10 rounded-md" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function StagePlanSkeleton({ count = 3 }) {
+  return (
+    <ol className="space-y-4">
+      {Array.from({ length: count }, (_, i) => (
+        <li key={i} className="flex gap-4">
+          <Bone className="size-7 shrink-0 rounded-full" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
+              <Bone className={`h-4 max-w-[65%] rounded-md ${i === 1 ? "w-52" : "w-44"}`} />
+              <Bone className="h-4 w-20 rounded-md" />
+            </div>
+            {i === 0 && <Bone className="h-3.5 w-3/4 rounded-md" />}
+            <Bone className="h-3.5 w-28 rounded-md" />
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}

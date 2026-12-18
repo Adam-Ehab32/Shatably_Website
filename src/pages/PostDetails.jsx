@@ -5,6 +5,7 @@ import { ChevronDown, ImagePlus, MapPin, Trash2 } from "lucide-react";
 import { Button, ButtonLink, ConfirmDialog, Dialog, Empty, Facts, FileDrop, IconButton, Loadable, Notice, PageHead, Panel, SearchBox, Status, Textarea, Trade } from "@/components/ui";
 import { PhotoDeck } from "@/components/photos";
 import { clientName, MessageButton, OfferFacts, ProviderLine, Rows, StagePlan } from "@/components/records";
+import { InviteListSkeleton, PostDetailsSkeleton } from "@/components/skeletons";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { ago, money, providerName } from "@/lib/format";
@@ -14,8 +15,9 @@ import { propertyLabel } from "@/lib/labels";
 
 export default function PostDetails() {
   const { postId } = useParams();
+  const { user } = useAuth();
   const query = useQuery({ queryKey: ["posts", postId], queryFn: () => api.posts.get(postId) });
-  return <Loadable query={query}>{(data) => <Details {...data} />}</Loadable>;
+  return <Loadable query={query} skeleton={<PostDetailsSkeleton showOffers={user.role === "client"} showPostedBy={user.role !== "client"} />}>{(data) => <Details {...data} />}</Loadable>;
 }
 
 function Details({ post, permissions, applications, invitations, myApplication, myInvitation }) {
@@ -242,7 +244,11 @@ function InviteDialog({ open, onClose, postId }) {
       ) : (
         <div key="list" className="animate-fade">
           <SearchBox value={q} onChange={setQ} placeholder={t("Search by name", "ابحث بالاسم")} className="mb-4" />
-          <Loadable query={providers} rows={3} rowClass="h-16" empty={<p className="py-6 text-center text-ink-2">{t("No one matches that name.", "لا يوجد اسم مطابق.")}</p>}>
+          <Loadable
+            query={providers}
+            skeleton={<InviteListSkeleton count={3} />}
+            empty={<p className="py-6 text-center text-ink-2">{t("No one matches that name.", "لا يوجد اسم مطابق.")}</p>}
+          >
             {(data) => (
               <ul className="divide-y divide-line">
                 {data.items.map((p) => (

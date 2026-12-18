@@ -311,15 +311,53 @@ export function Notice({ tone = "honey", title, children, action }) {
     </div>
   );
 }
-export function Skeleton({ rows = 4, className = "h-24" }) {
+export const Bone = ({ className, deep, ...props }) => <div aria-hidden="true" className={cx(deep ? "skeleton-deep" : "skeleton", className)} {...props} />;
+
+export function LoadingBox({ className, nested, children }) {
   const { t } = useLang();
-  return <div className="space-y-3" role="status" aria-label={t("Loading", "جارٍ التحميل")}>{Array.from({ length: rows }, (_, i) => <div key={i} className={cx("skeleton", className)} />)}</div>;
+  return (
+    <div className={className} role={nested ? undefined : "status"} aria-label={nested ? undefined : t("Loading", "جارٍ التحميل")}>
+      {children}
+    </div>
+  );
+}
+
+export function PageHeadSkeleton({ back, intro, action, titleWidth = "w-64 sm:w-80" }) {
+  return (
+    <header className="mb-8">
+      {back && (
+        <div className="mb-4 flex min-h-9 items-center">
+          <Bone className="h-4 w-20 rounded-full" />
+        </div>
+      )}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0 max-w-2xl flex-1 space-y-2.5">
+          <Bone className={cx("h-8 max-w-full rounded-lg sm:h-9", titleWidth)} />
+          {intro && <div className="flex flex-wrap items-center gap-3 pt-0.5">{intro}</div>}
+        </div>
+        {action}
+      </div>
+    </header>
+  );
+}
+
+export function FieldSkeleton({ controlClass = "h-[46px]", labelWidth = "w-24", className }) {
+  return (
+    <div className={cx("space-y-1.5", className)}>
+      <Bone className={cx("h-4 rounded-md", labelWidth)} />
+      <Bone className={cx("w-full rounded-xl", controlClass)} />
+    </div>
+  );
+}
+
+export function Skeleton({ rows = 4, className = "h-24" }) {
+  return <LoadingBox className="space-y-3">{Array.from({ length: rows }, (_, i) => <Bone key={i} className={className} />)}</LoadingBox>;
 }
 
 // Loading, failed, empty and ready, handled the same way on every page
-export function Loadable({ query, rows, rowClass, empty, isEmpty = (d) => d?.items?.length === 0, children }) {
+export function Loadable({ query, rows, rowClass, skeleton, empty, isEmpty = (d) => d?.items?.length === 0, children }) {
   const { t } = useLang();
-  if (query.isPending) return <Skeleton rows={rows} className={rowClass} />;
+  if (query.isPending) return skeleton ?? <Skeleton rows={rows} className={rowClass} />;
   if (query.isError) {
     return (
       <Empty title={query.error.status === 404 ? t("Not found", "غير موجود") : t("Couldn't load this", "تعذّر التحميل")} action={query.error.status !== 404 && <Button variant="quiet" onClick={() => query.refetch()}>{t("Try again", "إعادة المحاولة")}</Button>}>

@@ -5,6 +5,7 @@ import { FileText, Plus } from "lucide-react";
 import { Avatar, Button, ConfirmDialog, Dialog, Empty, Input, Loadable, PageHead, Pager, Panel, PhoneInput, Rating, SearchBox, Select, Status, Tag, Trade } from "@/components/ui";
 import { PhotoViewer } from "@/components/photos";
 import { ProviderLine, Rows } from "@/components/records";
+import { AdminReviewsSkeleton, DocsListSkeleton, PapersSkeleton, TeamListSkeleton, UsersListSkeleton, VerificationListSkeleton } from "@/components/skeletons";
 import { api, protectedFiles } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { date, personName } from "@/lib/format";
@@ -33,7 +34,7 @@ export function Verification() {
     <div className="max-w-4xl">
       <PageHead title={t("Verification", "التوثيق")} intro={t("Check papers before professionals can make offers.", "راجع الأوراق قبل أن يتمكن مقدمو الخدمة من تقديم العروض.")} />
       <StatusFilter kind="docs" statuses={DOC_STATUSES} value={status} onChange={(v) => update({ status: v, page: "" })} all={false} />
-      <Loadable query={query} empty={<Empty title={t("Nothing to review here", "لا يوجد ما يحتاج مراجعة")} />}>
+      <Loadable query={query} skeleton={<VerificationListSkeleton />} empty={<Empty title={t("Nothing to review here", "لا يوجد ما يحتاج مراجعة")} />}>
         {(data) => (
           <>
             <Rows>
@@ -69,12 +70,12 @@ function Papers({ providerId, onDone }) {
   );
   const decide = useAction((status) => api.providers.setDocStatus(providerId, status), { success: t("Decision saved", "تم حفظ القرار"), onSuccess: onDone });
   return (
-    <Loadable query={provider} rows={2}>
+    <Loadable query={provider} skeleton={<PapersSkeleton />}>
       {({ provider: p }) => (
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3"><Link to={`/providers/${providerId}`}><ProviderLine provider={p} /></Link><Status value={p.doc_status} kind="docs" /></div>
           <p className="text-ink-2" dir="auto">{p.description}</p>
-          <Loadable query={docs} rows={1} isEmpty={(d) => d.length === 0} empty={<p className="rounded-2xl bg-sand px-5 py-4">{t("No papers uploaded yet.", "لم تُرفع أي أوراق بعد.")}</p>}>
+          <Loadable query={docs} skeleton={<DocsListSkeleton />} isEmpty={(d) => d.length === 0} empty={<p className="rounded-2xl bg-sand px-5 py-4">{t("No papers uploaded yet.", "لم تُرفع أي أوراق بعد.")}</p>}>
             {(list) => (
               <ul className="divide-y divide-line rounded-2xl bg-paper ring-1 ring-line">
                 {list.map((doc, i) => <li key={doc.id} className="flex items-center gap-3 px-4 py-3"><FileText size={18} strokeWidth={1.6} className="text-clay" aria-hidden="true" /><span className="flex-1">{t(`Paper ${i + 1}`, `مستند ${i + 1}`)}<span className="block text-sm text-ink-3">{date(doc.uploaded_at, lang)}</span></span><Button size="sm" variant="quiet" onClick={() => view.mutate(i)}>{t("Open", "فتح")}</Button></li>)}
@@ -122,7 +123,7 @@ export function UsersPage() {
           <option value="">{t("Any status", "كل الحالات")}</option><option value="ACTIVE">{t("Active", "نشط")}</option><option value="SUSPENDED">{t("Suspended", "موقوف")}</option><option value="BANNED">{t("Banned", "محظور")}</option>
         </select>
       </div>
-      <Loadable query={query} empty={<Empty title={t("No one matches", "لا توجد نتائج")} />}>
+      <Loadable query={query} skeleton={<UsersListSkeleton />} empty={<Empty title={t("No one matches", "لا توجد نتائج")} />}>
         {(data) => (
           <>
             <Rows>
@@ -166,7 +167,7 @@ export function ReviewsPage() {
     <div className="max-w-4xl">
       <PageHead title={t("Reviews", "التقييمات")} intro={t("Hidden reviews don't count toward a professional's rating.", "التقييمات المخفية لا تُحتسب في تقييم مقدم الخدمة.")} />
       <StatusFilter statuses={REVIEW_STATUSES} value={filters.status} onChange={(v) => setFilter("status", v)} />
-      <Loadable query={query} empty={<Empty title={t("No reviews here", "لا توجد تقييمات هنا")} />}>
+      <Loadable query={query} skeleton={<AdminReviewsSkeleton />} empty={<Empty title={t("No reviews here", "لا توجد تقييمات هنا")} />}>
         {(data) => (
           <>
             <div className="stagger space-y-4">
@@ -204,7 +205,7 @@ export function TeamPage() {
   return (
     <div className="max-w-4xl">
       <PageHead title={t("Admin team", "فريق الإدارة")} intro={t("Moderators handle papers, payments, users and reviews. Super admins also see finances and manage this team.", "المشرفون يراجعون الأوراق والمدفوعات والمستخدمين والتقييمات. المدير العام يرى أيضًا الماليات ويدير هذا الفريق.")} action={<Button onClick={() => setAdding(true)}><Plus size={18} />{t("Add admin", "أضف مشرفًا")}</Button>} />
-      <Loadable query={query}>
+      <Loadable query={query} skeleton={<TeamListSkeleton />}>
         {(admins) => (
           <Rows>
             {admins.map((a) => {

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { BriefcaseBusiness, FileText, Mail, MessageCircle, ScrollText, ShieldCheck, Star, UserRound, Wallet } from "lucide-react";
 import { Button, Empty, Loadable, PageHead, Pager, Segmented } from "@/components/ui";
 import { Rows } from "@/components/records";
+import { NotificationsListSkeleton } from "@/components/skeletons";
 import { api } from "@/lib/api";
 import { ago } from "@/lib/format";
 import { keepWhilePaging, tabQueries, useAction, useFilters, usePrefetch, useTitle } from "@/lib/hooks";
@@ -43,7 +44,7 @@ export default function Notifications() {
     <div className="max-w-3xl">
       <PageHead title={t("Notifications", "الإشعارات")} action={unread.length > 0 && <Button size="sm" variant="quiet" busy={readPage.isPending} onClick={() => readPage.mutate(unread)}>{t("Mark these as read", "تحديد كمقروءة")}</Button>} />
       <Segmented className="mb-6" label={t("Show", "عرض")} value={filters.status ?? ""} onChange={(v) => setFilter("status", v)} options={[["", t("All", "الكل")], ["UNREAD", t("Unread", "غير مقروءة")]]} />
-      <Loadable query={query} empty={<Empty title={t("You're all caught up", "لا جديد لديك")} />}>
+      <Loadable query={query} skeleton={<NotificationsListSkeleton />} empty={<Empty title={t("You're all caught up", "لا جديد لديك")} />}>
         {(data) => (
           <>
             <Rows>

@@ -56,7 +56,7 @@ const query = (params = {}) => {
 const get = (path, params) => send("GET", path + query(params));
 const post = (path, body) => send("POST", path, body);
 const patch = (path, body) => send("PATCH", path, body);
-const del = (path) => send("DELETE", path);
+const del = (path, body) => send("DELETE", path, body);
 
 const withPhone = (body) => (body.phone_num ? { ...body, phone_num: fullPhone(body.phone_num) } : body);
 
@@ -82,6 +82,8 @@ export const api = {
   },
   users: {
     updateMe: (body) => patch("/users/me", withPhone(body)).then((d) => d.user),
+    // Permanent: removes the account and everything it owns, and the API clears the session cookies
+    deleteMe: (password) => del("/users/me", { password }),
     // Phones are stored as +2010…, so a search for 010… has to lose its leading zero
     list: (params) => get("/users", { ...params, q: /^[+\s\d٠-٩-]+$/.test(params.q ?? "") ? cleanPhone(params.q).replace(/^0/, "") : params.q }),
     setStatus: (id, status) => patch(`/users/${id}/status`, { status }),

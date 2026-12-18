@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Banknote, BriefcaseBusiness, CalendarDays, Download, Handshake, HandCoins, ReceiptText, RefreshCw, ShieldCheck } from "lucide-react";
 import { BlockChart, Bars, CountUp, Delta, Funnel, SplitBar, STATE, TickStrip } from "@/components/charts";
+import { BlockChartSkeleton, LatestPaymentsSkeleton, OverviewSkeleton } from "@/components/skeletons";
 import { Button, Input, Loadable, Panel, Rating, Segmented, Status } from "@/components/ui";
 import { api } from "@/lib/api";
 import { ago, date, dayInput, money } from "@/lib/format";
@@ -84,7 +85,7 @@ export default function Overview() {
   return (
     <div>
       <Toolbar period={key} range={range} updatedAt={now.dataUpdatedAt} fetching={now.isFetching} />
-      <Loadable query={now} rowClass="h-40">
+      <Loadable query={now} skeleton={<OverviewSkeleton />}>
         {(s) => {
           const was = before && !prev.isPlaceholderData ? prev.data : undefined;
           const label = (status, kind) => statusMeta(status, kind, t).label;
@@ -119,7 +120,7 @@ export default function Overview() {
 
               <div className="grid gap-5 xl:grid-cols-[1.9fr_1fr]">
                 <Panel className="flex min-w-0 animate-rise flex-col justify-between [animation-delay:120ms]">
-                  <Loadable query={trend} rows={1} rowClass="h-72">
+                  <Loadable query={trend} skeleton={<BlockChartSkeleton />}>
                     {(year) => (
                       <BlockChart
                         months={fillMonths(year.finance.monthly, (chartRange.from ?? yearAgo).slice(0, 7), last)}
@@ -319,7 +320,7 @@ function LatestPayments() {
         <Link to="/payments" viewTransition className="text-sm text-clay hover:underline">{t("See all", "عرض الكل")}</Link>
       </div>
       <div className="px-5 pb-5 sm:px-7">
-        <Loadable query={query} rows={3} rowClass="h-12" empty={<p className="py-6 text-center text-ink-2">{t("A payment appears when a stage is approved.", "تظهر الدفعة عند اعتماد إحدى المراحل.")}</p>}>
+        <Loadable query={query} skeleton={<LatestPaymentsSkeleton />} empty={<p className="py-6 text-center text-ink-2">{t("A payment appears when a stage is approved.", "تظهر الدفعة عند اعتماد إحدى المراحل.")}</p>}>
           {({ items }) => (
             <table className="w-full text-start">
               <thead>

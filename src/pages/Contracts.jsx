@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Check, Star } from "lucide-react";
 import { Button, ConfirmDialog, Dialog, Empty, Facts, FileDrop, Loadable, PageHead, Pager, Panel, StarInput, Status, Textarea } from "@/components/ui";
 import { MessageButton, RowLink, Rows } from "@/components/records";
+import { ContractDetailsSkeleton, ContractsListSkeleton } from "@/components/skeletons";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { date, money } from "@/lib/format";
@@ -24,7 +25,7 @@ export function Contracts() {
     <div className="max-w-4xl">
       <PageHead title={t("Contracts", "العقود")} />
       <StatusFilter statuses={STATUSES} value={filters.status} onChange={(v) => setFilter("status", v)} />
-      <Loadable query={query} empty={<Empty title={t("No contracts here", "لا توجد عقود هنا")}>{t("A contract starts as soon as an offer is accepted.", "يبدأ العقد بمجرد قبول أحد العروض.")}</Empty>}>
+      <Loadable query={query} skeleton={<ContractsListSkeleton />} empty={<Empty title={t("No contracts here", "لا توجد عقود هنا")}>{t("A contract starts as soon as an offer is accepted.", "يبدأ العقد بمجرد قبول أحد العروض.")}</Empty>}>
         {(data) => (
           <>
             <Rows>
@@ -51,7 +52,7 @@ export function Contracts() {
 export function ContractDetails() {
   const { contractId } = useParams();
   const query = useQuery({ queryKey: ["contracts", contractId], queryFn: () => api.contracts.get(contractId) });
-  return <Loadable query={query}>{(data) => <Details data={data} />}</Loadable>;
+  return <Loadable query={query} skeleton={<ContractDetailsSkeleton />}>{(data) => <Details data={data} />}</Loadable>;
 }
 
 const DOT = {
@@ -154,9 +155,9 @@ function Details({ data }) {
           ))}
           <div className="flex flex-col gap-2">
             {permissions.canChat && <MessageButton body={user.role === "client" ? { provider_id: counterpart.u_id } : { client_id: counterpart.u_id }} />}
+            {/* Admins can only terminate (dispute resolution); a contract completes on its own once every stage is approved */}
             {permissions.canChangeStatus && (
               <>
-                <Button variant="quiet" onClick={() => setConfirm({ title: t("Complete this contract?", "إكمال هذا العقد؟"), body: t("This closes the contract even if some stages aren't approved.", "سيُغلق العقد حتى لو لم تُعتمد بعض المراحل."), action: t("Complete contract", "إكمال العقد"), run: () => setStatus.mutate("COMPLETED") })}>{t("Complete contract", "إكمال العقد")}</Button>
                 <Button variant="danger" onClick={() => setConfirm({ title: t("Terminate this contract?", "إنهاء هذا العقد؟"), body: t("Work stops and both people are told. This can't be undone.", "سيتوقف العمل ويتم إخطار الطرفين. لا يمكن التراجع عن ذلك."), action: t("Terminate contract", "إنهاء العقد"), danger: true, run: () => setStatus.mutate("TERMINATED") })}>{t("Terminate contract", "إنهاء العقد")}</Button>
               </>
             )}

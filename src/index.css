@@ -106,8 +106,8 @@
 }
 
 @layer base {
-  :root { --scrim: rgb(46 54 57 / 0.32); --behind-sheet: #b9bab8; --behind-viewer: #2a3134; --placeholder: #85877f; --shimmer: #faf6f0; }
-  [data-theme="dark"] { --scrim: rgb(0 0 0 / 0.55); --behind-sheet: #0c0b0a; --behind-viewer: #202629; --placeholder: #8f877c; --shimmer: #3d3832; }
+  :root { --scrim: rgb(46 54 57 / 0.32); --behind-sheet: #b9bab8; --behind-viewer: #2a3134; --placeholder: #85877f; --shimmer: #fcf9f5; }
+  [data-theme="dark"] { --scrim: rgb(0 0 0 / 0.55); --behind-sheet: #0c0b0a; --behind-viewer: #202629; --placeholder: #8f877c; --shimmer: #443e37; }
 
   html { scroll-behavior: smooth; scrollbar-gutter: stable; background: var(--color-plaster); transition: background-color 0.28s ease; }
   /* A dialog's backdrop can't cover the scrollbar gutter, so tint it to match */
@@ -196,13 +196,27 @@
   .stagger > :nth-child(5) { animation-delay: 160ms; }
   .stagger > :nth-child(n + 6) { animation-delay: 200ms; }
 
-  .skeleton {
+  .skeleton, .skeleton-deep {
     border-radius: 12px;
-    background: linear-gradient(90deg, var(--color-sand) 25%, var(--shimmer) 50%, var(--color-sand) 75%);
     background-size: 200% 100%;
+    background-position: 150% 0;
     animation: shimmer 1.6s ease-in-out infinite;
   }
-  @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  .skeleton {
+    background-image: linear-gradient(90deg, var(--color-sand) 25%, var(--shimmer) 50%, var(--color-sand) 75%);
+  }
+  .skeleton-deep {
+    background-image: linear-gradient(90deg, var(--color-sand-deep) 25%, var(--color-sand) 50%, var(--color-sand-deep) 75%);
+  }
+  [data-theme="dark"] .skeleton-deep {
+    background-image: linear-gradient(90deg, var(--color-sand-deep) 25%, var(--color-raised) 50%, var(--color-sand-deep) 75%);
+  }
+  [dir="rtl"] .skeleton, [dir="rtl"] .skeleton-deep {
+    background-position: -50% 0;
+    animation-name: shimmer-rtl;
+  }
+  @keyframes shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+  @keyframes shimmer-rtl { from { background-position: -50% 0; } to { background-position: 150% 0; } }
 
   /* Dialogs ease in and out */
   dialog.sheet {
