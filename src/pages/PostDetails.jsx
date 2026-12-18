@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ImagePlus, MapPin, Trash2 } from "lucide-react";
 import { Button, ButtonLink, ConfirmDialog, Dialog, Empty, Facts, FileDrop, IconButton, Loadable, Notice, PageHead, Panel, SearchBox, Status, Textarea, Trade } from "@/components/ui";
 import { PhotoDeck } from "@/components/photos";
@@ -8,7 +8,7 @@ import { clientName, MessageButton, OfferFacts, ProviderLine, Rows, StagePlan } 
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { ago, money, providerName } from "@/lib/format";
-import { useAction, useTitle } from "@/lib/hooks";
+import { keepWhilePaging, useAction, useTitle } from "@/lib/hooks";
 import { useLang } from "@/lib/i18n";
 import { propertyLabel } from "@/lib/labels";
 
@@ -223,7 +223,7 @@ function InviteDialog({ open, onClose, postId }) {
   const [q, setQ] = useState("");
   const [chosen, setChosen] = useState(null);
   const [message, setMessage] = useState("");
-  const providers = useQuery({ queryKey: ["providers", { forPost: postId, q }], queryFn: () => api.providers.list({ forPost: postId, q, limit: 30, sort: "rating" }), enabled: open, placeholderData: keepPreviousData });
+  const providers = useQuery({ queryKey: ["providers", { forPost: postId, q }], queryFn: () => api.providers.list({ forPost: postId, q, limit: 30, sort: "rating" }), enabled: open, placeholderData: keepWhilePaging(["providers", { forPost: postId, q }]) });
   const invite = useAction(() => api.posts.invite(postId, { provider_id: chosen.u_id, message: message.trim() || undefined }), {
     success: t("Invitation sent", "تم إرسال الدعوة"),
     onSuccess: () => { setChosen(null); setMessage(""); onClose(); },

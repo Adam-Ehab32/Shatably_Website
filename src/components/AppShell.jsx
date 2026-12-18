@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
-  BarChart3, Bell, BriefcaseBusiness, ChevronDown, FileText, House, LogOut, Mail, Menu, MessageCircle,
+  BarChart3, Bell, BriefcaseBusiness, ChevronDown, FileSpreadsheet, FileText, House, LogOut, Mail, Menu, MessageCircle,
   ScrollText, Settings, ShieldCheck, Star, Users, UsersRound, Wallet,
 } from "lucide-react";
 import { api } from "@/lib/api";
@@ -27,7 +27,7 @@ function navFor(user, t) {
   if (user.role === "admin") {
     const isSuper = user.admin_role === "SUPER_ADMIN";
     return [
-      ...(isSuper ? [["/admin", t("Overview", "نظرة عامة"), BarChart3]] : []),
+      ...(isSuper ? [["/admin", t("Overview", "نظرة عامة"), BarChart3], ["/admin/reports", t("Reports", "التقارير"), FileSpreadsheet]] : []),
       ["/admin/verification", t("Verification", "التوثيق"), ShieldCheck],
       payments,
       ["/posts", t("Jobs", "المشاريع"), BriefcaseBusiness],

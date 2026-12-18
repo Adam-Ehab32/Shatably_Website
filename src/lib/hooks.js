@@ -1,9 +1,38 @@
 import { useEffect, useRef, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { hashKey, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { useLang } from "./i18n";
 import { useToast } from "./toast";
 import { errorText } from "./errors";
+
+// placeholderData for lists: keep showing the last results only while the new query differs by
+// `same` keys (paging by default), so a new tab, filter or search never shows the old tab's rows.
+// hashKey ignores the order of object keys, as the query cache does.
+const keyWithout = (queryKey, same) => hashKey(JSON.parse(JSON.stringify(queryKey, (k, v) => (same.includes(k) ? undefined : v))));
+export const keepWhilePaging = (queryKey, same = ["page"]) => (previousData, previousQuery) =>
+  previousQuery && keyWithout(previousQuery.queryKey, same) === keyWithout(queryKey, same) ? previousData : undefined;
+
+// Load every tab of a page in the background as soon as the page opens, so switching tabs shows its
+// list at once from the cache (and quietly refreshes it if it's getting old). Fresh ones aren't fetched again.
+export function usePrefetch(queries) {
+  const queryClient = useQueryClient();
+  const latest = useRef(queries);
+  latest.current = queries;
+  const signature = hashKey(queries.map((q) => q.queryKey));
+  useEffect(() => {
+    latest.current.forEach((query) => queryClient.prefetchQuery(query));
+  }, [signature, queryClient]);
+}
+
+// The queries behind each tab of a filtered list: the same filters with `field` set to each tab's value
+// ("" is "All"). Switching tabs starts at page 1, as useFilters does.
+export function tabQueries(name, fetch, filters, values, field = "status") {
+  return values.map((value) => {
+    const { page: _page, [field]: _current, ...rest } = filters;
+    const next = value ? { ...rest, [field]: value } : rest;
+    return { queryKey: [name, next], queryFn: () => fetch(next) };
+  });
+}
 
 // A mutation that refreshes everything on screen afterwards: most actions here change several
 // records at once (accepting an offer touches the post, the offer, a contract and notifications).

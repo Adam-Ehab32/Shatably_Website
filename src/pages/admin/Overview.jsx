@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Banknote, BriefcaseBusiness, CalendarDays, Download, Handshake, HandCoins, ReceiptText, RefreshCw, ShieldCheck } from "lucide-react";
 import { BlockChart, Bars, CountUp, Delta, Funnel, SplitBar, STATE, TickStrip } from "@/components/charts";
 import { Button, Input, Loadable, Panel, Rating, Segmented, Status } from "@/components/ui";
 import { api } from "@/lib/api";
 import { ago, date, dayInput, money } from "@/lib/format";
-import { useAction, useFilters, usePopover, useTitle } from "@/lib/hooks";
+import { keepWhilePaging, useAction, useFilters, usePopover, usePrefetch, useTitle } from "@/lib/hooks";
 import { useLang } from "@/lib/i18n";
 import { statusMeta } from "@/lib/labels";
 
-const LIVE = { refetchInterval: 60_000, placeholderData: keepPreviousData };
+const LIVE = { refetchInterval: 60_000 };
 
 /* ── Periods ─────────────────────────────────────────── */
 
@@ -49,17 +49,32 @@ function fillMonths(rows, first, last) {
 
 const sum = (counts) => Object.values(counts).reduce((a, b) => a + b, 0);
 
+// The chart always shows at least a year of months, with the chosen period in the stronger colour
+function chartFor({ key, range }) {
+  const last = (range.to ?? dayInput()).slice(0, 7);
+  const yearAgo = monthStart(`${last}-01`, 11);
+  const chartRange = key === "all" ? {} : { from: range.from && range.from < yearAgo ? monthStart(range.from, 0) : yearAgo, to: range.to };
+  return { last, yearAgo, chartRange };
+}
+
+const statsQuery = (r) => ({ queryKey: ["overview", "stats", r], queryFn: () => api.admin.stats(r) });
+const PRESETS = ["30", "90", "12m", "all"];
+
+// Everything one period needs: its figures, the period before it to compare with, and the chart's months
+function periodQueries(period) {
+  return [statsQuery(period.range), ...(period.before ? [statsQuery(period.before)] : []), statsQuery(chartFor(period).chartRange)];
+}
+
 /* ── Page ────────────────────────────────────────────── */
 
 export default function Overview() {
   const { t, lang } = useLang();
   const { filters } = useFilters();
   const { key, range, before, versus } = readPeriod(filters, t);
-  const stats = (r) => ({ queryKey: ["overview", "stats", r], queryFn: () => api.admin.stats(r), ...LIVE });
-  // The chart always shows at least a year of months, with the chosen period in the stronger colour
-  const last = (range.to ?? dayInput()).slice(0, 7);
-  const yearAgo = monthStart(`${last}-01`, 11);
-  const chartRange = key === "all" ? {} : { from: range.from && range.from < yearAgo ? monthStart(range.from, 0) : yearAgo, to: range.to };
+  const stats = (r) => ({ ...statsQuery(r), placeholderData: keepWhilePaging(["overview", "stats", r]), ...LIVE });
+  const { last, yearAgo, chartRange } = chartFor({ key, range });
+  // Every preset period loads in the background, so switching between them is instant
+  usePrefetch(PRESETS.flatMap((period) => periodQueries(readPeriod({ period }, t))));
 
   const now = useQuery(stats(range));
   const prev = useQuery({ ...stats(before), enabled: Boolean(before) });
@@ -117,6 +132,9 @@ export default function Overview() {
                       [t("Paid to professionals", "المدفوع لمقدمي الخدمة"), s.finance.totalProviderPayouts],
                       [t("Revenue still due", "إيرادات لم تُحصّل"), s.finance.outstandingRevenue],
                       [t("Average contract", "متوسط قيمة العقد"), s.finance.averageContractValue],
+                      [t("Revenue per month", "الإيراد الشهري"), s.finance.averageRevenuePerMonth],
+                      [t("Revenue per contract", "الإيراد لكل عقد"), s.finance.averageRevenuePerContract],
+                      [t("Revenue per paid stage", "الإيراد لكل مرحلة مدفوعة"), s.finance.averageRevenuePerMilestone],
                     ].map(([name, value]) => <div key={name}><dt className="text-sm text-ink-3">{name}</dt><dd className="font-medium">{value === null ? t("None yet", "لا يوجد بعد") : <CountUp value={Number(value)} format={cash} />}</dd></div>)}
                   </dl>
                 </Panel>
@@ -256,9 +274,12 @@ function Exports({ range }) {
       {open && (
         <div className={`${panelClass} w-60`}>
           <p className="px-3 pt-1.5 pb-2 text-xs text-ink-3">{t("CSV for the period above. Contains personal details.", "ملف CSV للفترة المحددة. يحتوي على بيانات شخصية.")}</p>
-          {[["users", t("Users", "المستخدمون")], ["posts", t("Jobs", "المشاريع")], ["contracts", t("Contracts", "العقود")], ["payments", t("Payments", "المدفوعات")]].map(([type, label]) => (
+          {[["users", t("Users", "المستخدمون")], ["posts", t("Jobs", "المشاريع")], ["contracts", t("Contracts", "العقود")], ["payments", t("Payments", "المدفوعات")], ["trades", t("Trade demand", "الطلب حسب الحرفة")], ["provider-performance", t("Professional performance", "أداء مقدمي الخدمة")]].map(([type, label]) => (
             <Button key={type} size="sm" variant="plain" className="w-full !justify-start !rounded-xl !px-3" busy={download.isPending && download.variables === type} onClick={() => download.mutate(type)}>{label}</Button>
           ))}
+          <Link to={{ pathname: "/admin/reports", search: new URLSearchParams(Object.entries(range).filter(([, v]) => v)).toString() }} viewTransition className="mt-1 flex min-h-10 items-center justify-between gap-2 rounded-xl border-t border-line px-3 pt-1 text-sm text-clay hover:underline">
+            {t("Open detailed reports", "فتح التقارير التفصيلية")}<ArrowRight size={15} className="rtl:-scale-x-100" aria-hidden="true" />
+          </Link>
         </div>
       )}
     </div>

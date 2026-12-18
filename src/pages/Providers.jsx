@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { BadgeCheck, Plus, SlidersHorizontal } from "lucide-react";
 import { Avatar, Button, ButtonLink, ConfirmDialog, Dialog, Empty, Facts, FileDrop, Input, Loadable, PageHead, Pager, Panel, Rating, SearchBox, Select, Status, Textarea, Trade } from "@/components/ui";
 import { PhotoDeck } from "@/components/photos";
 import { MessageButton, RowLink, Rows } from "@/components/records";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { date, money, personName, providerName } from "@/lib/format";
-import { useAction, useFilters, useTitle } from "@/lib/hooks";
+import { date, LIMITS, money, personName, providerName } from "@/lib/format";
+import { keepWhilePaging, useAction, useFilters, useTitle } from "@/lib/hooks";
 import { useLang } from "@/lib/i18n";
 import { CITIES, cityLabel, providerTypeLabel, TRADES, tradeLabel } from "@/lib/labels";
 
@@ -18,7 +18,7 @@ export function Providers() {
   const { t, lang } = useLang();
   const { filters, setFilter, clear } = useFilters();
   const [showFilters, setShowFilters] = useState(EXTRA.some((k) => filters[k]));
-  const query = useQuery({ queryKey: ["providers", filters], queryFn: () => api.providers.list({ sort: "rating", ...filters, limit: 12 }), placeholderData: keepPreviousData });
+  const query = useQuery({ queryKey: ["providers", filters], queryFn: () => api.providers.list({ sort: "rating", ...filters, limit: 12 }), placeholderData: keepWhilePaging(["providers", filters]) });
   useTitle(t("Find pros", "مقدمو الخدمة"));
   return (
     <div className="max-w-4xl">
@@ -47,7 +47,7 @@ export function Providers() {
               <option value="">{t("Any rating", "أي تقييم")}</option>
               {[3, 4, 4.5].map((n) => <option key={n} value={n}>{t(`${n} and up`, `${n} فأعلى`)}</option>)}
             </Select>
-            <Input label={t("Hourly rate up to", "سعر الساعة حتى")} type="number" min="1" defaultValue={filters.maxHourlyRate} onBlur={(e) => setFilter("maxHourlyRate", e.target.value)} />
+            <Input label={t("Hourly rate up to", "سعر الساعة حتى")} type="number" min="1" max={LIMITS.HOURLY_RATE_MAX} defaultValue={filters.maxHourlyRate} onBlur={(e) => setFilter("maxHourlyRate", e.target.value)} />
             <Select label={t("Sort by", "الترتيب")} value={filters.sort ?? "rating"} onChange={(e) => setFilter("sort", e.target.value)}>
               <option value="rating">{t("Best rated", "الأعلى تقييمًا")}</option>
               <option value="hourly_rate">{t("Lowest hourly rate", "الأقل سعرًا للساعة")}</option>
@@ -236,7 +236,7 @@ function ProjectForm({ item, taken, onDone }) {
 function Reviews({ providerId }) {
   const { t, lang } = useLang();
   const [page, setPage] = useState(1);
-  const query = useQuery({ queryKey: ["reviews", { providerId, page }], queryFn: () => api.reviews.list({ providerId, page, limit: 6 }), placeholderData: keepPreviousData });
+  const query = useQuery({ queryKey: ["reviews", { providerId, page }], queryFn: () => api.reviews.list({ providerId, page, limit: 6 }), placeholderData: keepWhilePaging(["reviews", { providerId, page }]) });
   return (
     <section>
       <h2 className="mb-4 text-xl">{t("Reviews", "التقييمات")}</h2>

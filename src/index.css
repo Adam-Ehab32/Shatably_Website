@@ -234,6 +234,22 @@
   .wall-coat { animation: roll 0.95s var(--ease-soft) both; }
   @keyframes roll { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 
+  /* Logging out: a roller lays a fresh coat over the whole app, from the start side */
+  .curtain-coat { animation: sweep 0.75s var(--ease-soft) both; }
+  [dir="rtl"] .curtain-coat { animation-name: sweep-rtl; }
+  .curtain-roller { animation: roller 0.75s var(--ease-soft) both; }
+  [dir="rtl"] .curtain-roller { animation-name: roller-rtl; }
+  @keyframes roller { from { transform: translateX(-100%); } 85% { opacity: 1; } to { transform: translateX(100vw); opacity: 0; } }
+  @keyframes roller-rtl { from { transform: translateX(100%); } 85% { opacity: 1; } to { transform: translateX(-100vw); opacity: 0; } }
+
+  /* Error pages: the missing tile hovers over its gap, never quite fitting */
+  .tile-hover { animation: tile-hover 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes tile-hover { 0%, 100% { transform: translateY(0) rotate(-8deg); } 50% { transform: translateY(-10px) rotate(6deg); } }
+  .tile-drop { animation: tile-drop 0.9s var(--ease-soft) both; transform-box: fill-box; transform-origin: center; }
+  @keyframes tile-drop { from { opacity: 0; transform: translateY(-40px) rotate(-30deg); } }
+  .drip { animation: drip 2.6s ease-in infinite; transform-box: fill-box; transform-origin: top; }
+  @keyframes drip { 0%, 30% { transform: scaleY(0.3); opacity: 1; } 80% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(1); opacity: 0; } }
+
   /* Dark mode in the hero: night falls outside and the lamp comes on */
   :not([data-theme="dark"]) > body .after-dark { display: none; }
   .lamplight { animation: lamp-on 1.1s ease 0.25s both; }

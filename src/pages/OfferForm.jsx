@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { Button, IconButton, Input, Loadable, Notice, PageHead, Panel, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
-import { dayInput, money } from "@/lib/format";
+import { dayInput, LIMITS, money } from "@/lib/format";
 import { useAction, useForm, useTitle } from "@/lib/hooks";
 import { useLang } from "@/lib/i18n";
 
@@ -47,6 +47,8 @@ function OfferForm({ post, offer, back }) {
   const form = useForm({ message: offer?.message ?? "", start_date: offer?.start_date?.slice(0, 10) ?? dayInput(3), duration: offer?.duration ?? "" });
   const [stages, setStages] = useState(() => (offer?.milestones ?? [{}]).map(stage));
   const total = sumStages(stages);
+  // The API takes offers from EGP 500 to 500,000 in total
+  const outOfRange = total > 0 && (total < LIMITS.BID_MIN || total > LIMITS.BID_MAX);
   const title = offer ? t("Edit your offer", "تعديل عرضك") : t("Make an offer", "قدّم عرضًا");
   useTitle(title);
 
@@ -89,7 +91,7 @@ function OfferForm({ post, offer, back }) {
               </div>
               <div className="grid gap-5 sm:grid-cols-2">
                 <Input label={t("What gets done", "ما الذي سينجز")} required maxLength={150} dir="auto" className="sm:col-span-2" value={s.title} onChange={(e) => change(s.key, "title", e.target.value)} />
-                <Input label={t("Price (EGP)", "السعر (ج.م)")} type="number" min="0.01" step="0.01" dir="ltr" required value={s.amount} onChange={(e) => change(s.key, "amount", e.target.value)} />
+                <Input label={t("Price (EGP)", "السعر (ج.م)")} type="number" min="0.01" max={LIMITS.MILESTONE_MAX} step="0.01" dir="ltr" required value={s.amount} onChange={(e) => change(s.key, "amount", e.target.value)} />
                 <Input label={t("Due date", "موعد التسليم")} type="date" min={form.values.start_date} required value={s.due_date} onChange={(e) => change(s.key, "due_date", e.target.value)} />
                 <Textarea label={t("Details", "التفاصيل")} optional rows={2} maxLength={2000} className="sm:col-span-2" value={s.description} onChange={(e) => change(s.key, "description", e.target.value)} />
               </div>
@@ -100,8 +102,8 @@ function OfferForm({ post, offer, back }) {
       </section>
 
       <div className="sticky bottom-[76px] z-10 flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-night px-6 py-4 text-chalk lg:bottom-6">
-        <p><span className="block text-sm opacity-75">{t("Your price", "السعر الكلي")}</span><span className="font-display text-xl font-medium">{money(total, lang)}</span></p>
-        <Button type="submit" busy={save.isPending}>{offer ? t("Save offer", "حفظ العرض") : t("Send offer", "إرسال العرض")}</Button>
+        <p><span className="block text-sm opacity-75">{t("Your price", "السعر الكلي")}</span><span className="font-display text-xl font-medium">{money(total, lang)}</span>{outOfRange && <span className="block text-sm text-[#f3b8a8]" role="alert">{t(`Your price must be between ${money(LIMITS.BID_MIN, lang)} and ${money(LIMITS.BID_MAX, lang)}`, `يجب أن يكون السعر بين ${money(LIMITS.BID_MIN, lang)} و${money(LIMITS.BID_MAX, lang)}`)}</span>}</p>
+        <Button type="submit" busy={save.isPending} disabled={outOfRange}>{offer ? t("Save offer", "حفظ العرض") : t("Send offer", "إرسال العرض")}</Button>
       </div>
     </form>
   );

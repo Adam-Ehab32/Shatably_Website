@@ -1,10 +1,11 @@
-import { lazy, Suspense, useEffect } from "react";
-import { createBrowserRouter, Navigate, Outlet, RouterProvider, ScrollRestoration, useLocation, useRouteError } from "react-router-dom";
+import { lazy, Suspense } from "react";
+import { createBrowserRouter, Navigate, Outlet, RouterProvider, ScrollRestoration } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import AppShell from "@/components/AppShell";
+import { Crashed, NotFound } from "@/components/ErrorScreen";
 import { LogoMark } from "@/components/Logo";
-import { Button, ButtonLink, Empty, Skeleton } from "@/components/ui";
-import { AuthProvider, useAuth } from "@/lib/auth";
+import { Button, Empty, Skeleton } from "@/components/ui";
+import { AuthProvider, homeFor, useAuth } from "@/lib/auth";
 import { errorText } from "@/lib/errors";
 import { LanguageProvider, useLang } from "@/lib/i18n";
 import { ToastProvider } from "@/lib/toast";
@@ -37,31 +38,18 @@ function Root() {
 function SignedIn({ roles }) {
   const { user, loading, failed, retry } = useAuth();
   const { t } = useLang();
-  const location = useLocation();
   if (loading) return <Splash />;
   if (failed) return <div className="mx-auto max-w-lg px-5 pt-32"><Empty title={t("Can't open your account", "تعذّر فتح حسابك")} action={<Button onClick={() => retry()}>{t("Try again", "إعادة المحاولة")}</Button>}>{errorText(failed, t)}</Empty></div>;
-  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+  if (!user) return <Navigate to="/login" replace />;
   if (roles && !roles.includes(user.role === "admin" ? user.admin_role : user.role)) return <NotFound />;
   return <Suspense fallback={<Skeleton />}><Outlet /></Suspense>;
 }
 
+// Log-in pages: someone already signed in goes to where their kind of account starts
 function Guest() {
   const { user, loading } = useAuth();
-  const { state } = useLocation();
   if (loading) return <Splash />;
-  return user ? <Navigate to={state?.from ?? "/home"} replace /> : <Outlet />;
-}
-
-function NotFound() {
-  const { t } = useLang();
-  return <div className="mx-auto max-w-lg px-5 py-24"><Empty title={t("This page doesn't exist", "هذه الصفحة غير موجودة")} action={<ButtonLink to="/">{t("Go home", "العودة للرئيسية")}</ButtonLink>}>{t("The link may be old, or it belongs to another kind of account.", "قد يكون الرابط قديمًا، أو يخص نوعًا آخر من الحسابات.")}</Empty></div>;
-}
-
-function Crashed() {
-  const { t } = useLang();
-  const error = useRouteError();
-  useEffect(() => console.error(error), [error]);
-  return <div className="mx-auto max-w-lg px-5 py-24"><Empty title={t("This page stopped working", "توقفت هذه الصفحة عن العمل")} action={<Button onClick={() => window.location.reload()}>{t("Reload", "إعادة تحميل")}</Button>}>{t("Reloading usually fixes it.", "إعادة التحميل تحل المشكلة غالبًا.")}</Empty></div>;
+  return user ? <Navigate to={homeFor(user)} replace /> : <Outlet />;
 }
 
 const MODERATORS = ["SUPER_ADMIN", "MODERATOR"];
@@ -128,6 +116,7 @@ const router = createBrowserRouter([
               ] },
               { element: <SignedIn roles={["SUPER_ADMIN"]} />, errorElement: <Crashed />, children: [
                 { path: "/admin", element: page(() => import("@/pages/admin/Overview")) },
+                { path: "/admin/reports", element: page(() => import("@/pages/admin/Reports")) },
                 { path: "/admin/team", element: page(moderation, "TeamPage") },
               ] },
             ],

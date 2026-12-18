@@ -1,15 +1,18 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Button, ButtonLink, ConfirmDialog, Empty, Loadable, PageHead, Pager, Panel, Segmented, Status } from "@/components/ui";
 import { clientName, MessageButton, OfferFacts, ProviderLine, RowLink, Rows, StagePlan } from "@/components/records";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { money, providerName } from "@/lib/format";
-import { useAction, useFilters, useTitle } from "@/lib/hooks";
+import { keepWhilePaging, tabQueries, useAction, useFilters, usePrefetch, useTitle } from "@/lib/hooks";
 import { useLang } from "@/lib/i18n";
 import { statusMeta } from "@/lib/labels";
 import { OfferActions } from "./PostDetails";
+
+const OFFER_STATUSES = ["PENDING", "ACCEPTED", "REJECTED", "WITHDRAWN"];
+const INVITATION_STATUSES = ["PENDING", "ACCEPTED", "DECLINED"];
 
 export function StatusFilter({ statuses, kind, value, onChange, all = true }) {
   const { t } = useLang();
@@ -21,13 +24,14 @@ export function Offers() {
   const { t, lang } = useLang();
   const { filters, setFilter } = useFilters();
   const isProvider = user.role === "provider";
-  const offers = useQuery({ queryKey: ["applications", filters], queryFn: () => api.applications.list(filters), placeholderData: keepPreviousData });
+  const offers = useQuery({ queryKey: ["applications", filters], queryFn: () => api.applications.list(filters), placeholderData: keepWhilePaging(["applications", filters]) });
+  usePrefetch(tabQueries("applications", api.applications.list, filters, ["", ...OFFER_STATUSES]));
   const title = isProvider ? t("My offers", "عروضي") : t("Offers", "العروض");
   useTitle(title);
   return (
     <div className="max-w-4xl">
       <PageHead title={title} />
-      <StatusFilter statuses={["PENDING", "ACCEPTED", "REJECTED", "WITHDRAWN"]} value={filters.status} onChange={(v) => setFilter("status", v)} />
+      <StatusFilter statuses={OFFER_STATUSES} value={filters.status} onChange={(v) => setFilter("status", v)} />
       <Loadable query={offers} empty={
         <Empty title={t("No offers here", "لا توجد عروض هنا")} action={isProvider && <ButtonLink to="/posts">{t("Find jobs", "ابحث عن مشاريع")}</ButtonLink>}>
           {isProvider ? t("Offers you make on jobs will show up here.", "ستظهر هنا العروض التي تقدمها.") : t("Offers on your jobs will show up here.", "ستظهر هنا العروض المقدمة على مشاريعك.")}
@@ -94,7 +98,8 @@ export function Invitations() {
   const { filters, setFilter } = useFilters();
   const [confirm, setConfirm] = useState(null);
   const isProvider = user.role === "provider";
-  const invitations = useQuery({ queryKey: ["invitations", filters], queryFn: () => api.invitations.list(filters), placeholderData: keepPreviousData });
+  const invitations = useQuery({ queryKey: ["invitations", filters], queryFn: () => api.invitations.list(filters), placeholderData: keepWhilePaging(["invitations", filters]) });
+  usePrefetch(tabQueries("invitations", api.invitations.list, filters, ["", ...INVITATION_STATUSES]));
   const done = { onSuccess: () => setConfirm(null) };
   const decline = useAction(({ id, reason }) => api.invitations.decline(id, reason), { success: t("Invitation declined", "تم رفض الدعوة"), ...done });
   const cancel = useAction((id) => api.invitations.cancel(id), { success: t("Invitation cancelled", "تم إلغاء الدعوة"), ...done });
@@ -102,7 +107,7 @@ export function Invitations() {
   return (
     <div className="max-w-4xl">
       <PageHead title={t("Invitations", "الدعوات")} />
-      <StatusFilter statuses={["PENDING", "ACCEPTED", "DECLINED"]} value={filters.status} onChange={(v) => setFilter("status", v)} />
+      <StatusFilter statuses={INVITATION_STATUSES} value={filters.status} onChange={(v) => setFilter("status", v)} />
       <Loadable query={invitations} empty={<Empty title={t("No invitations", "لا توجد دعوات")}>{isProvider ? t("When a client asks for you by name, it shows up here.", "عندما يطلبك عميل بالاسم، ستظهر الدعوة هنا.") : t("Open one of your jobs to invite someone.", "افتح أحد مشاريعك لدعوة مقدم خدمة.")}</Empty>}>
         {(data) => (
           <>

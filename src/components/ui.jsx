@@ -18,7 +18,7 @@ const BUTTON = {
   plain: "text-ink-2 hover:bg-sand hover:text-ink",
   danger: "bg-rose-soft text-rose-ink hover:bg-rose-deep",
 };
-const buttonClass = (variant, size, className) =>
+export const buttonClass = (variant, size, className) =>
   cx(
     "inline-flex shrink-0 items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap transition duration-300 ease-soft active:scale-[0.97] disabled:opacity-55 disabled:active:scale-100",
     size === "sm" ? "min-h-9 px-4 text-sm" : "min-h-11 px-6",

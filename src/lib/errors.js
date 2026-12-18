@@ -15,6 +15,14 @@ const AR = [
   [/reset token/i, "رابط إعادة التعيين غير صالح أو انتهت مدته. اطلب رابطًا جديدًا."],
   [/file is too large/i, "حجم الملف كبير. الحد الأقصى 5 ميجابايت للصور و10 للمستندات."],
   [/last active super admin/i, "لا يمكن تغيير أو حذف آخر مدير عام نشط."],
+  [/delete your own admin/i, "لا يمكنك حذف حسابك الإداري."],
+  [/Hourly rate must be (at least|at most)/i, "سعر الساعة يجب أن يكون بين 100 و10,000 ج.م."],
+  [/Budget must be (at least|at most)/i, "الميزانية يجب أن تكون بين 500 و500,000 ج.م."],
+  [/Bid must be (at least|at most)/i, "سعر العرض يجب أن يكون بين 500 و500,000 ج.م."],
+  [/Milestone amount must be/i, "سعر المرحلة يجب ألا يتجاوز 500,000 ج.م."],
+  [/Report too large/i, "التقرير كبير جدًا. اختر فترة أقصر."],
+  [/too long/i, "إحدى القيم المدخلة أطول من المسموح."],
+  [/out of the allowed range/i, "إحدى القيم المدخلة خارج النطاق المسموح."],
 ];
 
 export function errorText(err, t) {

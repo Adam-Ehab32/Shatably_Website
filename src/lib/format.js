@@ -31,6 +31,17 @@ export const dayInput = (offset = 0) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
+// Price bounds the API enforces (EGP), kept here so forms can say so before sending
+export const LIMITS = Object.freeze({
+  HOURLY_RATE_MIN: 100,
+  HOURLY_RATE_MAX: 10_000,
+  BUDGET_MIN: 500,
+  BUDGET_MAX: 500_000,
+  BID_MIN: 500,
+  BID_MAX: 500_000,
+  MILESTONE_MAX: 500_000,
+});
+
 // Egyptian mobiles. People type 010…, the API only takes +2010…
 export const PHONE_PATTERN = "(\\+20|0020|20|0)?1[0125][0-9]{8}";
 export const cleanPhone = (text) => text.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[^\d+]/g, "");

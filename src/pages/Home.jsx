@@ -4,7 +4,7 @@ import { Link, Navigate } from "react-router-dom";
 import { ButtonLink, Empty, Loadable, Notice, PageHead } from "@/components/ui";
 import { PostRow, RowLink, Rows } from "@/components/records";
 import { api } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
+import { homeFor, useAuth } from "@/lib/auth";
 import { money, providerName } from "@/lib/format";
 import { useTitle } from "@/lib/hooks";
 import { useLang } from "@/lib/i18n";
@@ -12,7 +12,7 @@ import { useLang } from "@/lib/i18n";
 export default function Home() {
   const { user } = useAuth();
   if (user.role === "admin") {
-    return <Navigate to={user.admin_role === "SUPER_ADMIN" ? "/admin" : "/admin/verification"} replace />;
+    return <Navigate to={homeFor(user)} replace />;
   }
   return <MemberHome user={user} />;
 }

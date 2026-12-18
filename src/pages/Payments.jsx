@@ -1,16 +1,18 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Button, ConfirmDialog, Empty, Loadable, PageHead, Pager, Status } from "@/components/ui";
 import { PhotoViewer } from "@/components/photos";
 import { Rows } from "@/components/records";
 import { api, protectedFiles } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { date, money } from "@/lib/format";
-import { useAction, useFilters, useTitle } from "@/lib/hooks";
+import { keepWhilePaging, tabQueries, useAction, useFilters, usePrefetch, useTitle } from "@/lib/hooks";
 import { useLang } from "@/lib/i18n";
 import { PayDialog } from "./Contracts";
 import { StatusFilter } from "./Offers";
+
+const STATUSES = ["UNPAID", "PENDING_VERIFICATION", "COMPLETED", "REJECTED"];
 
 export default function Payments() {
   const { user } = useAuth();
@@ -20,7 +22,8 @@ export default function Payments() {
   const [paying, setPaying] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const isProvider = user.role === "provider";
-  const query = useQuery({ queryKey: ["payments", filters], queryFn: () => api.payments.list(filters), placeholderData: keepPreviousData });
+  const query = useQuery({ queryKey: ["payments", filters], queryFn: () => api.payments.list(filters), placeholderData: keepWhilePaging(["payments", filters]) });
+  usePrefetch(tabQueries("payments", api.payments.list, filters, ["", ...STATUSES]));
   const viewProof = useAction(
     async (p) => [{ id: p.p_id, url: (await protectedFiles([`/payments/${p.p_id}/verification`]))[0], alt: t(`Receipt for ${p.milestone.title}`, `إيصال ${p.milestone.title}`) }],
     { onSuccess: setReceipt }
@@ -38,7 +41,7 @@ export default function Payments() {
   return (
     <div className="max-w-4xl">
       <PageHead title={t("Payments", "المدفوعات")} intro={isProvider ? t("Once a payment is confirmed, the platform pays you the stage price.", "بعد تأكيد الدفعة، تدفع لك المنصة سعر المرحلة.") : undefined} />
-      <StatusFilter kind="payment" statuses={["UNPAID", "PENDING_VERIFICATION", "COMPLETED", "REJECTED"]} value={filters.status} onChange={(v) => setFilter("status", v)} />
+      <StatusFilter kind="payment" statuses={STATUSES} value={filters.status} onChange={(v) => setFilter("status", v)} />
       <Loadable query={query} empty={<Empty title={t("No payments here", "لا توجد مدفوعات هنا")}>{t("A payment appears when a stage is approved.", "تظهر الدفعة عند اعتماد إحدى المراحل.")}</Empty>}>
         {(data) => (
           <>

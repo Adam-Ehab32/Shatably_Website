@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button, FileDrop, Input, Notice, PageHead, Panel, PhoneInput, Segmented, Select, Status, Textarea, TradePicker } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { date, dayInput } from "@/lib/format";
+import { date, dayInput, LIMITS } from "@/lib/format";
 import { useAction, useForm, useTitle } from "@/lib/hooks";
 import { useLang } from "@/lib/i18n";
 import { CITIES } from "@/lib/labels";
@@ -92,7 +92,7 @@ function Work() {
         <div className="grid gap-5 sm:grid-cols-2">
           {isWorker ? (
             <>
-              <Input label={t("Hourly rate (EGP)", "سعر الساعة (ج.م)")} type="number" min="1" step="0.01" dir="ltr" required {...form.bind("hourly_rate")} />
+              <Input label={t("Hourly rate (EGP)", "سعر الساعة (ج.م)")} type="number" min={LIMITS.HOURLY_RATE_MIN} max={LIMITS.HOURLY_RATE_MAX} step="0.01" dir="ltr" hint={t("Between 100 and 10,000", "بين 100 و10,000")} required {...form.bind("hourly_rate")} />
               <Input label={t("Availability", "مواعيد العمل")} optional maxLength={200} {...form.bind("availability")} />
               <Textarea label={t("Experience", "الخبرة")} optional rows={3} maxLength={2000} className="sm:col-span-2" {...form.bind("experience")} />
             </>

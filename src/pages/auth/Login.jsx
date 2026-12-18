@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Button, Input, Notice } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { errorText } from "@/lib/errors";
@@ -10,7 +10,6 @@ import AuthLayout, { textLink } from "./AuthLayout";
 export default function Login() {
   const { t } = useLang();
   const { login } = useAuth();
-  const navigate = useNavigate();
   const { state } = useLocation();
   const form = useForm({ email: "", password: "" });
   const [error, setError] = useState(null);
@@ -22,8 +21,9 @@ export default function Login() {
     setBusy(true);
     setError(null);
     try {
+      // Once signed in, the log-in page sends everyone to their own home (homeFor), never to the
+      // page the last person left open
       await login(form.values);
-      navigate(state?.from ?? "/home", { replace: true, viewTransition: true });
     } catch (err) {
       if (!form.takeErrors(err)) setError(err);
       setBusy(false);

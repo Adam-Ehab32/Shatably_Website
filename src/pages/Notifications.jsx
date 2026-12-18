@@ -1,11 +1,11 @@
 import { useNavigate } from "react-router-dom";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { BriefcaseBusiness, FileText, Mail, MessageCircle, ScrollText, ShieldCheck, Star, UserRound, Wallet } from "lucide-react";
 import { Button, Empty, Loadable, PageHead, Pager, Segmented } from "@/components/ui";
 import { Rows } from "@/components/records";
 import { api } from "@/lib/api";
 import { ago } from "@/lib/format";
-import { useAction, useFilters, useTitle } from "@/lib/hooks";
+import { keepWhilePaging, tabQueries, useAction, useFilters, usePrefetch, useTitle } from "@/lib/hooks";
 import { useLang } from "@/lib/i18n";
 
 const TYPES = {
@@ -26,7 +26,8 @@ export default function Notifications() {
   const { t, lang } = useLang();
   const navigate = useNavigate();
   const { filters, setFilter } = useFilters();
-  const query = useQuery({ queryKey: ["notifications", filters], queryFn: () => api.notifications.list(filters), placeholderData: keepPreviousData });
+  const query = useQuery({ queryKey: ["notifications", filters], queryFn: () => api.notifications.list(filters), placeholderData: keepWhilePaging(["notifications", filters]) });
+  usePrefetch(tabQueries("notifications", api.notifications.list, filters, ["", "UNREAD"]));
   const read = useAction((id) => api.notifications.markRead(id));
   // The API has no "mark all" call, so this marks the ones on this page
   const readPage = useAction((ids) => Promise.all(ids.map(api.notifications.markRead)));

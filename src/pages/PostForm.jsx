@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Minus, Plus } from "lucide-react";
 import { Button, FileDrop, IconButton, Input, Loadable, PageHead, Panel, Select, Textarea, TradePicker } from "@/components/ui";
 import { api } from "@/lib/api";
+import { LIMITS } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
 import { useAction, useForm, useTitle } from "@/lib/hooks";
 import { useLang } from "@/lib/i18n";
@@ -96,7 +97,7 @@ function PostForm({ post }) {
         </Select>
         <Input label={t("Size", "المساحة")} placeholder={t("140 m²", "140 م²")} optional maxLength={50} dir="auto" {...form.bind("property_space")} />
         <Input label={t("Location", "الموقع")} hint={t("Area and city. Keep the exact address for your messages.", "المنطقة والمدينة. اترك العنوان الدقيق للرسائل.")} required maxLength={200} dir="auto" {...form.bind("location")} />
-        <Input label={t("Budget (EGP)", "الميزانية (ج.م)")} hint={t("Leave empty to let offers set the price", "اتركها فارغة لتحدد العروض السعر")} optional type="number" min="1" step="0.01" dir="ltr" {...form.bind("budget")} />
+        <Input label={t("Budget (EGP)", "الميزانية (ج.م)")} hint={t("Leave empty to let offers set the price, or set 500 to 500,000", "اتركها فارغة لتحدد العروض السعر، أو حدد من 500 إلى 500,000")} optional type="number" min={LIMITS.BUDGET_MIN} max={LIMITS.BUDGET_MAX} step="0.01" dir="ltr" {...form.bind("budget")} />
       </Panel>
 
       {!post && (

@@ -1,26 +1,29 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Check, Star } from "lucide-react";
 import { Button, ConfirmDialog, Dialog, Empty, Facts, FileDrop, Loadable, PageHead, Pager, Panel, StarInput, Status, Textarea } from "@/components/ui";
 import { MessageButton, RowLink, Rows } from "@/components/records";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { date, money } from "@/lib/format";
-import { useAction, useFilters, useTitle } from "@/lib/hooks";
+import { keepWhilePaging, tabQueries, useAction, useFilters, usePrefetch, useTitle } from "@/lib/hooks";
 import { useLang } from "@/lib/i18n";
 import { Progress } from "./Home";
 import { StatusFilter } from "./Offers";
 
+const STATUSES = ["ACTIVE", "COMPLETED", "TERMINATED"];
+
 export function Contracts() {
   const { t, lang } = useLang();
   const { filters, setFilter } = useFilters();
-  const query = useQuery({ queryKey: ["contracts", filters], queryFn: () => api.contracts.list(filters), placeholderData: keepPreviousData });
+  const query = useQuery({ queryKey: ["contracts", filters], queryFn: () => api.contracts.list(filters), placeholderData: keepWhilePaging(["contracts", filters]) });
+  usePrefetch(tabQueries("contracts", api.contracts.list, filters, ["", ...STATUSES]));
   useTitle(t("Contracts", "العقود"));
   return (
     <div className="max-w-4xl">
       <PageHead title={t("Contracts", "العقود")} />
-      <StatusFilter statuses={["ACTIVE", "COMPLETED", "TERMINATED"]} value={filters.status} onChange={(v) => setFilter("status", v)} />
+      <StatusFilter statuses={STATUSES} value={filters.status} onChange={(v) => setFilter("status", v)} />
       <Loadable query={query} empty={<Empty title={t("No contracts here", "لا توجد عقود هنا")}>{t("A contract starts as soon as an offer is accepted.", "يبدأ العقد بمجرد قبول أحد العروض.")}</Empty>}>
         {(data) => (
           <>

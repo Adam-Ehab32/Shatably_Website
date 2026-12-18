@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Plus, SlidersHorizontal } from "lucide-react";
 import { Button, ButtonLink, Empty, Input, Loadable, PageHead, Pager, SearchBox, Segmented, Select } from "@/components/ui";
 import { PostRow, Rows } from "@/components/records";
 import { api } from "@/lib/api";
+import { LIMITS } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
-import { useFilters, useTitle } from "@/lib/hooks";
+import { keepWhilePaging, useFilters, usePrefetch, useTitle } from "@/lib/hooks";
 import { useLang } from "@/lib/i18n";
 import { CITIES, PROPERTY_TYPES, statusMeta, TRADES, tradeLabel } from "@/lib/labels";
 
@@ -22,11 +23,18 @@ export default function Posts() {
   const recommended = isProvider && view === "matched";
   const filtering = filters.q || EXTRA.some((k) => filters[k]);
 
+  const postsKey = ["posts", recommended ? "recommended" : params];
   const posts = useQuery({
-    queryKey: ["posts", recommended ? "recommended" : params],
+    queryKey: postsKey,
     queryFn: () => (recommended ? api.posts.recommended() : api.posts.list({ ...params, limit: 12 })),
-    placeholderData: keepPreviousData,
+    placeholderData: keepWhilePaging(postsKey),
   });
+  // Professionals have two views of the jobs: load both, so flipping between them is instant
+  const { page: _page, ...allJobs } = params;
+  usePrefetch(isProvider ? [
+    { queryKey: ["posts", "recommended"], queryFn: () => api.posts.recommended() },
+    { queryKey: ["posts", allJobs], queryFn: () => api.posts.list({ ...allJobs, limit: 12 }) },
+  ] : []);
   const title = isClient ? t("My jobs", "مشاريعي") : isProvider ? t("Find jobs", "ابحث عن مشاريع") : t("Jobs", "المشاريع");
   useTitle(title);
 
@@ -65,8 +73,8 @@ export default function Posts() {
               <option value="">{t("Any property", "كل الأنواع")}</option>
               {Object.entries(PROPERTY_TYPES).map(([en, ar]) => <option key={en} value={en}>{t(en, ar)}</option>)}
             </Select>
-            <Input label={t("Budget from", "الميزانية من")} type="number" min="0" defaultValue={filters.minBudget} onBlur={(e) => setFilter("minBudget", e.target.value)} />
-            <Input label={t("Budget to", "الميزانية إلى")} type="number" min="1" defaultValue={filters.maxBudget} onBlur={(e) => setFilter("maxBudget", e.target.value)} />
+            <Input label={t("Budget from", "الميزانية من")} type="number" min="0" max={LIMITS.BUDGET_MAX} defaultValue={filters.minBudget} onBlur={(e) => setFilter("minBudget", e.target.value)} />
+            <Input label={t("Budget to", "الميزانية إلى")} type="number" min={filters.minBudget || 1} max={LIMITS.BUDGET_MAX} defaultValue={filters.maxBudget} onBlur={(e) => setFilter("maxBudget", e.target.value)} />
             <Select label={t("Sort by", "الترتيب")} value={filters.sort ?? ""} onChange={(e) => setFilter("sort", e.target.value)}>
               <option value="">{t("Newest", "الأحدث")}</option>
               <option value="budget_high">{t("Highest budget", "الأعلى ميزانية")}</option>

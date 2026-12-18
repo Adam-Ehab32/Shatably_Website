@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { FileText, Plus } from "lucide-react";
 import { Avatar, Button, ConfirmDialog, Dialog, Empty, Input, Loadable, PageHead, Pager, Panel, PhoneInput, Rating, SearchBox, Select, Status, Tag, Trade } from "@/components/ui";
 import { PhotoViewer } from "@/components/photos";
@@ -8,10 +8,14 @@ import { ProviderLine, Rows } from "@/components/records";
 import { api, protectedFiles } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { date, personName } from "@/lib/format";
-import { useAction, useFilters, useForm, useTitle } from "@/lib/hooks";
+import { keepWhilePaging, tabQueries, useAction, useFilters, useForm, usePrefetch, useTitle } from "@/lib/hooks";
 import { useLang } from "@/lib/i18n";
 import { CITIES, roleLabel } from "@/lib/labels";
 import { StatusFilter } from "../Offers";
+
+const DOC_STATUSES = ["PENDING", "APPROVED", "REJECTED"];
+const REVIEW_STATUSES = ["PUBLISHED", "UNPUBLISHED"];
+const papersQuery = (status, page = "1") => ({ queryKey: ["providers", "docs", { status, page }], queryFn: () => api.providers.list({ doc_status: status, page, sort: "newest" }) });
 
 /* ── Provider papers ─────────────────────────────────── */
 
@@ -22,12 +26,13 @@ export function Verification() {
   const page = params.get("page") ?? "1";
   const openId = params.get("open");
   const update = (next) => setParams((prev) => { const p = new URLSearchParams(prev); Object.entries(next).forEach(([k, v]) => (v ? p.set(k, v) : p.delete(k))); return p; }, { replace: true });
-  const query = useQuery({ queryKey: ["providers", "docs", status, page], queryFn: () => api.providers.list({ doc_status: status, page, sort: "newest" }), placeholderData: keepPreviousData });
+  const query = useQuery({ ...papersQuery(status, page), placeholderData: keepWhilePaging(papersQuery(status, page).queryKey) });
+  usePrefetch(DOC_STATUSES.map((s) => papersQuery(s)));
   useTitle(t("Verification", "التوثيق"));
   return (
     <div className="max-w-4xl">
       <PageHead title={t("Verification", "التوثيق")} intro={t("Check papers before professionals can make offers.", "راجع الأوراق قبل أن يتمكن مقدمو الخدمة من تقديم العروض.")} />
-      <StatusFilter kind="docs" statuses={["PENDING", "APPROVED", "REJECTED"]} value={status} onChange={(v) => update({ status: v, page: "" })} all={false} />
+      <StatusFilter kind="docs" statuses={DOC_STATUSES} value={status} onChange={(v) => update({ status: v, page: "" })} all={false} />
       <Loadable query={query} empty={<Empty title={t("Nothing to review here", "لا يوجد ما يحتاج مراجعة")} />}>
         {(data) => (
           <>
@@ -97,7 +102,7 @@ export function UsersPage() {
   const { user: me } = useAuth();
   const { filters, setFilter } = useFilters();
   const [confirm, setConfirm] = useState(null);
-  const query = useQuery({ queryKey: ["users", filters], queryFn: () => api.users.list(filters), placeholderData: keepPreviousData });
+  const query = useQuery({ queryKey: ["users", filters], queryFn: () => api.users.list(filters), placeholderData: keepWhilePaging(["users", filters]) });
   const change = useAction(({ id, status }) => api.users.setStatus(id, status), { success: t("Account updated", "تم تحديث الحساب"), onSuccess: () => setConfirm(null) });
   useTitle(t("Users", "المستخدمون"));
   const LABEL = {
@@ -153,13 +158,14 @@ export function UsersPage() {
 export function ReviewsPage() {
   const { t, lang } = useLang();
   const { filters, setFilter } = useFilters();
-  const query = useQuery({ queryKey: ["reviews", filters], queryFn: () => api.reviews.list(filters), placeholderData: keepPreviousData });
+  const query = useQuery({ queryKey: ["reviews", filters], queryFn: () => api.reviews.list(filters), placeholderData: keepWhilePaging(["reviews", filters]) });
+  usePrefetch(tabQueries("reviews", api.reviews.list, filters, ["", ...REVIEW_STATUSES]));
   const change = useAction(({ id, status }) => api.reviews.setStatus(id, status), { success: t("Review updated", "تم تحديث التقييم") });
   useTitle(t("Reviews", "التقييمات"));
   return (
     <div className="max-w-4xl">
       <PageHead title={t("Reviews", "التقييمات")} intro={t("Hidden reviews don't count toward a professional's rating.", "التقييمات المخفية لا تُحتسب في تقييم مقدم الخدمة.")} />
-      <StatusFilter statuses={["PUBLISHED", "UNPUBLISHED"]} value={filters.status} onChange={(v) => setFilter("status", v)} />
+      <StatusFilter statuses={REVIEW_STATUSES} value={filters.status} onChange={(v) => setFilter("status", v)} />
       <Loadable query={query} empty={<Empty title={t("No reviews here", "لا توجد تقييمات هنا")} />}>
         {(data) => (
           <>

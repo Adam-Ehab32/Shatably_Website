@@ -159,6 +159,8 @@ export const api = {
     createAdmin: (body) => post("/admin/admins", withPhone(body)),
     deleteAdmin: (id) => del(`/admin/admins/${id}`),
     setRole: (id, role) => patch(`/admin/admins/${id}/role`, { role }),
+    // Detailed reports (trades, provider-performance) come from database functions and accept sortBy/order
+    report: (type, params) => get(`/admin/reports/${type}`, { ...params, format: "json" }),
     reportCsv: (type, params) => send("GET", `/admin/reports/${type}${query({ ...params, format: "csv" })}`, undefined, { blob: true }),
   },
 };
