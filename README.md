@@ -1,43 +1,50 @@
-# Shatably 
+# Shatably Frontend
 
-Frontend web application for **Shatably**, a home finishing and renovation platform. Built with React and Vite.
+Shatably is a construction and home-improvement services platform that connects clients with skilled providers and workers. Clients can publish projects, browse provider profiles, review applications and invitations, and manage contracts, milestones, payments, and reviews. Providers can present their services, find projects, submit applications, and manage work with clients. The frontend also includes messaging, notifications, and role-based administration.
 
----
+This repository contains the React + Vite frontend single-page application (SPA). The interface supports Arabic and English, including right-to-left layout.
 
-## 🔗 Backend & API Documentation
+Backend repo: [Shatably](https://github.com/Mo-Ahmed2004/Shatably).
 
-* **Backend repository:** [Mo-Ahmed2004/Shatably_api](https://github.com/Mo-Ahmed2004/Shatably_api)
-* **Live API Docs (Swagger):** [View Swagger UI](https://mo-ahmed2004.github.io/Shatably_api/#/) *(auto-updated)*
+## Used Technologies
 
----
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)](https://react.dev/)
+[![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)](https://vite.dev/)
+[![Node.js](https://img.shields.io/badge/Node.js-20.11%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![React Router](https://img.shields.io/badge/React_Router-7-CA4245?logo=reactrouter&logoColor=white)](https://reactrouter.com/)
+[![TanStack Query](https://img.shields.io/badge/TanStack_Query-5-FF4154)](https://tanstack.com/query)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 
-## Run it
+## Quick Start
 
-Needs Node 20.11 or newer.
+Requires Node.js `20.11` or newer and npm.
 
-```bash
-npm install
+```sh
+git clone https://github.com/Adam-Ehab32/Shatably_Website.git
+cd Shatably_Website
+npm ci
 npm run dev
 ```
 
-The dev server forwards `/api` to the backend, so login cookies work on localhost.
+By default, Vite proxies `/api` to the hosted development API. To use a local backend, set `API_PROXY_TARGET=http://localhost:3000` in `.env`.
 
-| Variable (in `.env`) | Used for |
-| --- | --- |
-| `VITE_API_BASE_URL` | The backend address, for example `https://shatably-api-bice.vercel.app`. Built into production; also the dev target. |
-| `API_PROXY_TARGET` | Optional, development only. Set it to `http://localhost:3000` to use a backend on your machine. |
+## Technology Stack
 
-`npm run build` writes the production site to `dist/`. The host must serve `index.html` for every path, because emails and notifications link straight to pages such as `/contracts/:id`. The site's address must also be in the backend's `CORS_ORIGINS`.
+### Runtime dependencies
 
-## Where things are
+| Package | Version | Purpose |
+| --- | --- | --- |
+| `@tanstack/react-query` | `^5.108.7` | Server state and API request caching |
+| `lucide-react` | `^1.93.0` | Icons |
+| `react` | `^19.0.0` | UI framework |
+| `react-dom` | `^19.0.0` | React DOM rendering |
+| `react-router-dom` | `^7.0.0` | Client-side routing |
 
-```
-src/
-  App.jsx          Routes and who can open them
-  index.css        Colours, type, motion
-  lib/             API client, session, languages, formatting, labels
-  components/      Shared UI; records.jsx shows jobs, people, offers and stages
-  pages/           One file per area; admin/ and auth/ have their own folders
-```
+### Development dependencies
 
-Every piece of text is written in both languages where it is used: `t("My jobs", "مشاريعي")`. Buttons for actions such as accepting an offer follow the `permissions` the backend sends with each record.
+| Package | Version | Purpose |
+| --- | --- | --- |
+| `@tailwindcss/vite` | `^4.3.5` | Tailwind CSS integration for Vite |
+| `@vitejs/plugin-react` | `^4.7.0` | React support for Vite |
+| `tailwindcss` | `^4.0.0` | Utility-first CSS |
+| `vite` | `^6.0.0` | Development server and production bundler |
